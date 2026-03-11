@@ -1,0 +1,290 @@
+/* ============================================================
+   glass.css — Prism Glass Theme System
+   Import once in main.tsx or index.css
+   ============================================================ */
+
+
+/* ─────────────────────────────────────
+   THEME TOKENS
+───────────────────────────────────── */
+:root,
+[data-theme="dark"] {
+  --bg-base:          #05071a;
+  --blob-1:           rgba(79, 70, 229, 0.75);
+  --blob-2:           rgba(6, 182, 212, 0.65);
+  --blob-3:           rgba(168, 85, 247, 0.55);
+  --blob-4:           rgba(244, 63, 94, 0.45);
+  --blob-5:           rgba(16, 185, 129, 0.40);
+  --gl-fill:          rgba(255, 255, 255, 0.06);
+  --gl-fill-md:       rgba(255, 255, 255, 0.10);
+  --gl-fill-hv:       rgba(255, 255, 255, 0.15);
+  --gl-stroke:        rgba(255, 255, 255, 0.14);
+  --gl-stroke-hi:     rgba(255, 255, 255, 0.35);
+  --gl-top-shine:     rgba(255, 255, 255, 0.28);
+  --gl-bot-dark:      rgba(0,   0,   0,   0.25);
+  --gl-shadow:        0 32px 100px rgba(0,0,0,0.8), 0 8px 24px rgba(0,0,0,0.5);
+  --gl-glow-p:        0 0 60px rgba(79, 70, 229, 0.25);
+  --gl-glow-s:        0 0 60px rgba(6, 182, 212, 0.20);
+  --txt:              #eef2ff;
+  --txt-2:            rgba(238, 242, 255, 0.60);
+  --txt-3:            rgba(238, 242, 255, 0.30);
+  --txt-4:            rgba(238, 242, 255, 0.12);
+  --grad-primary:     linear-gradient(135deg, #4f46e5, #818cf8);
+  --grad-secondary:   linear-gradient(135deg, #06b6d4, #67e8f9);
+  --grad-accent:      linear-gradient(135deg, #f43f5e, #fb923c);
+  --grad-violet:      linear-gradient(135deg, #a855f7, #c084fc);
+}
+
+[data-theme="light"] {
+  --bg-base:          #aab8e8;
+  --blob-1:           rgba(99,  102, 241, 0.60);
+  --blob-2:           rgba(14,  165, 233, 0.55);
+  --blob-3:           rgba(168,  85, 247, 0.45);
+  --blob-4:           rgba(244,  63,  94, 0.40);
+  --blob-5:           rgba(16,  185, 129, 0.35);
+  --gl-fill:          rgba(255, 255, 255, 0.38);
+  --gl-fill-md:       rgba(255, 255, 255, 0.52);
+  --gl-fill-hv:       rgba(255, 255, 255, 0.68);
+  --gl-stroke:        rgba(255, 255, 255, 0.55);
+  --gl-stroke-hi:     rgba(255, 255, 255, 0.90);
+  --gl-top-shine:     rgba(255, 255, 255, 0.75);
+  --gl-bot-dark:      rgba(0,   0,   0,   0.06);
+  --gl-shadow:        0 32px 100px rgba(60,70,160,0.22), 0 8px 24px rgba(60,70,160,0.12);
+  --gl-glow-p:        0 0 60px rgba(99, 102, 241, 0.15);
+  --gl-glow-s:        0 0 60px rgba(14, 165, 233, 0.12);
+  --txt:              #0f1130;
+  --txt-2:            rgba(15, 17, 48, 0.60);
+  --txt-3:            rgba(15, 17, 48, 0.38);
+  --txt-4:            rgba(15, 17, 48, 0.10);
+  --grad-primary:     linear-gradient(135deg, #4f46e5, #818cf8);
+  --grad-secondary:   linear-gradient(135deg, #06b6d4, #67e8f9);
+  --grad-accent:      linear-gradient(135deg, #f43f5e, #fb923c);
+  --grad-violet:      linear-gradient(135deg, #a855f7, #c084fc);
+}
+
+/* ─────────────────────────────────────
+   BASE
+───────────────────────────────────── */
+html {
+  font-family: 'Outfit', 'Segoe UI', sans-serif !important;
+  background: var(--bg-base);
+  color: var(--txt);
+  transition: background 0.6s ease;
+}
+body {
+  min-height: 100vh;
+  overflow-x: hidden;
+  background: var(--bg-base);
+}
+
+/* ─────────────────────────────────────
+   GLASS LEVELS
+───────────────────────────────────── */
+.glass {
+  position: relative;
+  overflow: hidden;
+  background: var(--gl-fill);
+  backdrop-filter: blur(40px) saturate(180%) contrast(1.05) brightness(1.02);
+  -webkit-backdrop-filter: blur(40px) saturate(180%) contrast(1.05) brightness(1.02);
+  border-radius: 20px;
+  border: 1px solid var(--gl-stroke);
+  box-shadow: var(--gl-shadow),
+    inset 0 1px 0 var(--gl-top-shine), inset 0 -1px 0 var(--gl-bot-dark),
+    inset 1px 0 0 rgba(255,255,255,0.08), inset -1px 0 0 rgba(0,0,0,0.08);
+}
+.glass::before {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(160deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.06) 25%, transparent 50%);
+  border-radius: inherit; pointer-events: none; z-index: 0;
+}
+.glass::after {
+  content: ''; position: absolute; top: 8px; left: 18px; width: 40%; height: 30%;
+  background: radial-gradient(ellipse at 30% 30%, rgba(255,255,255,0.22), transparent 70%);
+  border-radius: 50%; pointer-events: none; z-index: 0; filter: blur(6px);
+}
+.glass > * { position: relative; z-index: 1; }
+
+.glass-x {
+  position: relative; overflow: hidden;
+  background: var(--gl-fill-md);
+  backdrop-filter: blur(70px) saturate(220%) contrast(1.08) brightness(1.04);
+  -webkit-backdrop-filter: blur(70px) saturate(220%) contrast(1.08) brightness(1.04);
+  border-radius: 24px;
+  border: 1px solid var(--gl-stroke-hi);
+  border-bottom-color: var(--gl-stroke); border-right-color: var(--gl-stroke);
+  box-shadow: var(--gl-shadow), var(--gl-glow-p),
+    inset 0 1.5px 0 var(--gl-top-shine), inset 0 -1px 0 var(--gl-bot-dark),
+    inset 1px 0 0 rgba(255,255,255,0.12), inset -1px 0 0 rgba(0,0,0,0.10);
+}
+.glass-x::before {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(150deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.08) 20%, transparent 45%, rgba(0,0,0,0.04) 100%);
+  border-radius: inherit; pointer-events: none; z-index: 0;
+}
+.glass-x::after {
+  content: ''; position: absolute; top: 6px; left: 14px; width: 45%; height: 35%;
+  background: radial-gradient(ellipse at 25% 25%, rgba(255,255,255,0.30), transparent 65%);
+  border-radius: 50%; pointer-events: none; z-index: 0; filter: blur(8px);
+}
+.glass-x > * { position: relative; z-index: 1; }
+
+.glass-xx {
+  position: relative; overflow: hidden;
+  background: var(--gl-fill-hv);
+  backdrop-filter: blur(100px) saturate(280%) contrast(1.12) brightness(1.06);
+  -webkit-backdrop-filter: blur(100px) saturate(280%) contrast(1.12) brightness(1.06);
+  border-radius: 28px;
+  border-top: 1.5px solid var(--gl-stroke-hi);
+  border-left: 1px solid rgba(255,255,255,0.22);
+  border-right: 1px solid rgba(255,255,255,0.07);
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+  box-shadow: var(--gl-shadow), var(--gl-glow-p), var(--gl-glow-s),
+    inset 0 2px 0 var(--gl-top-shine), inset 0 -2px 0 var(--gl-bot-dark),
+    inset 2px 0 0 rgba(255,255,255,0.14), inset -2px 0 0 rgba(0,0,0,0.12);
+}
+.glass-xx::before {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(140deg, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0.10) 18%, transparent 40%, rgba(0,0,0,0.06) 100%);
+  border-radius: inherit; pointer-events: none; z-index: 0;
+}
+.glass-xx::after {
+  content: ''; position: absolute; top: 5px; left: 10px; width: 50%; height: 40%;
+  background: radial-gradient(ellipse at 20% 20%, rgba(255,255,255,0.35), transparent 55%),
+    radial-gradient(ellipse at 75% 15%, rgba(255,255,255,0.15), transparent 45%);
+  border-radius: 50%; pointer-events: none; z-index: 0; filter: blur(10px);
+}
+.glass-xx > * { position: relative; z-index: 1; }
+
+/* ── Noise add-on ── */
+.glass-noise::before {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 128 128' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 128px; opacity: 0.04; mix-blend-mode: overlay;
+}
+
+/* ─────────────────────────────────────
+   GRADIENT TEXT
+───────────────────────────────────── */
+.text-grad-primary   { background: var(--grad-primary);   -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+.text-grad-secondary { background: var(--grad-secondary); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+.text-grad-accent    { background: var(--grad-accent);    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+.text-grad-violet    { background: var(--grad-violet);    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+
+/* ─────────────────────────────────────
+   BUTTONS
+───────────────────────────────────── */
+.btn-glass {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 10px 24px; border-radius: 12px;
+  background: var(--gl-fill-md);
+  backdrop-filter: blur(40px) saturate(180%); -webkit-backdrop-filter: blur(40px) saturate(180%);
+  border: 1px solid var(--gl-stroke-hi); color: var(--txt);
+  font-family: 'Outfit', inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer;
+  transition: all 0.25s ease;
+  box-shadow: var(--gl-shadow), inset 0 1px 0 rgba(255,255,255,0.2);
+  position: relative; overflow: hidden; text-decoration: none;
+}
+.btn-glass::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 45%; background: linear-gradient(180deg,rgba(255,255,255,0.14),transparent); pointer-events: none; }
+.btn-glass:hover { background: var(--gl-fill-hv); transform: translateY(-2px); box-shadow: var(--gl-shadow),var(--gl-glow-p),inset 0 1px 0 rgba(255,255,255,0.22); }
+
+.btn-primary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 10px 24px; border-radius: 12px;
+  background: var(--grad-primary); border: none; color: #fff;
+  font-family: 'Outfit', inherit; font-size: 0.9rem; font-weight: 700; cursor: pointer;
+  transition: all 0.25s ease;
+  box-shadow: 0 6px 24px rgba(79,70,229,0.45), inset 0 1px 0 rgba(255,255,255,0.22);
+  position: relative; overflow: hidden; text-decoration: none;
+}
+.btn-primary::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 50%; background: linear-gradient(180deg,rgba(255,255,255,0.2),transparent); pointer-events: none; }
+.btn-primary:hover { transform: translateY(-3px); box-shadow: 0 12px 36px rgba(79,70,229,0.6),inset 0 1px 0 rgba(255,255,255,0.22); }
+
+/* ─────────────────────────────────────
+   PROGRESS BAR
+───────────────────────────────────── */
+.progress-track {
+  height: 7px; border-radius: 10px;
+  background: var(--gl-fill-md); backdrop-filter: blur(10px);
+  border: 1px solid var(--gl-stroke);
+  box-shadow: inset 0 1px 3px rgba(0,0,0,0.3), inset 0 -1px 0 rgba(255,255,255,0.04);
+  overflow: hidden; position: relative;
+}
+.progress-fill {
+  height: 100%; border-radius: 10px; position: relative; overflow: hidden; transition: width 1s ease;
+}
+.progress-fill::after {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 50%;
+  background: linear-gradient(180deg,rgba(255,255,255,0.4),transparent); border-radius: 10px;
+}
+
+/* ─────────────────────────────────────
+   GLASS INPUT
+───────────────────────────────────── */
+.glass-input {
+  width: 100%; padding: 12px 16px; border-radius: 12px;
+  background: var(--gl-fill); border: 1px solid var(--gl-stroke);
+  color: var(--txt); font-family: 'Outfit', inherit; font-size: 0.9rem;
+  outline: none; transition: all 0.2s;
+  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+}
+.glass-input::placeholder { color: var(--txt-3); }
+.glass-input:focus {
+  border-color: var(--gl-stroke-hi); background: var(--gl-fill-md);
+  box-shadow: 0 0 0 3px rgba(79,70,229,0.2);
+}
+
+/* ─────────────────────────────────────
+   SCENE
+───────────────────────────────────── */
+.glass-scene {
+  position: fixed; inset: 0; z-index: 0;
+  overflow: hidden; pointer-events: none;
+  background: var(--bg-base); transition: background 0.6s ease;
+}
+.glass-blob { position: absolute; border-radius: 50%; will-change: transform; }
+.glass-blob-1 { width:900px;height:900px;background:radial-gradient(circle at 40% 40%,var(--blob-1) 0%,transparent 65%);filter:blur(80px);top:-300px;left:-200px;animation:blob1 22s ease-in-out infinite alternate; }
+.glass-blob-2 { width:800px;height:800px;background:radial-gradient(circle at 60% 60%,var(--blob-2) 0%,transparent 65%);filter:blur(80px);bottom:-250px;right:-200px;animation:blob2 18s ease-in-out infinite alternate; }
+.glass-blob-3 { width:600px;height:600px;background:radial-gradient(circle at 50% 50%,var(--blob-3) 0%,transparent 65%);filter:blur(70px);top:30%;left:35%;animation:blob3 14s ease-in-out infinite alternate; }
+.glass-blob-4 { width:500px;height:500px;background:radial-gradient(circle at 50% 50%,var(--blob-4) 0%,transparent 65%);filter:blur(60px);top:5%;right:10%;animation:blob4 26s ease-in-out infinite alternate; }
+.glass-blob-5 { width:400px;height:400px;background:radial-gradient(circle at 50% 50%,var(--blob-5) 0%,transparent 65%);filter:blur(60px);bottom:10%;left:20%;animation:blob5 20s ease-in-out infinite alternate; }
+@keyframes blob1 { 0%{transform:translate(0,0) scale(1)} 100%{transform:translate(60px,80px) scale(1.15)} }
+@keyframes blob2 { 0%{transform:translate(0,0) scale(1)} 100%{transform:translate(-80px,-60px) scale(1.10)} }
+@keyframes blob3 { 0%{transform:translate(0,0) scale(1)} 100%{transform:translate(40px,-50px) scale(0.90)} }
+@keyframes blob4 { 0%{transform:translate(0,0) scale(1)} 100%{transform:translate(-40px,60px) scale(1.20)} }
+@keyframes blob5 { 0%{transform:translate(0,0) scale(1)} 100%{transform:translate(70px,-40px) scale(1.05)} }
+.glass-scene-noise {
+  position: absolute; inset: 0; opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+  background-size: 200px;
+}
+.glass-scene-grid {
+  position: absolute; inset: 0;
+  background-image: linear-gradient(rgba(255,255,255,0.025) 1px,transparent 1px), linear-gradient(90deg,rgba(255,255,255,0.025) 1px,transparent 1px);
+  background-size: 80px 80px;
+}
+[data-theme="light"] .glass-scene-grid {
+  background-image: linear-gradient(rgba(60,80,200,0.05) 1px,transparent 1px), linear-gradient(90deg,rgba(60,80,200,0.05) 1px,transparent 1px);
+}
+
+/* ─────────────────────────────────────
+   BADGE PULSE
+───────────────────────────────────── */
+@keyframes glassBadgePulse {
+  0%,100% { box-shadow: 0 0 0 0 rgba(6,182,212,0.7); }
+  50%      { box-shadow: 0 0 0 6px rgba(6,182,212,0); }
+}
+
+/* ─────────────────────────────────────
+   SCROLL PROGRESS (override)
+───────────────────────────────────── */
+.scroll-progress-bar {
+  position: fixed; top: 0; left: 0; right: 0; height: 2px;
+  background: var(--grad-primary); transform-origin: left; z-index: 100;
+}
+
+/* ─────────────────────────────────────
+   SCROLLBAR
+───────────────────────────────────── */
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 3px; }
+[data-theme="light"] ::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.12); }
