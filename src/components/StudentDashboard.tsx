@@ -26,12 +26,10 @@ const fadeUp = (delay = 0) => ({
 });
 
 export default function StudentDashboard() {
-const { user } = useUser();
+  const { user } = useUser();
 
-if (!user) return null;
-  const inProgress = MOCK_COURSES.filter(
-    (c) => (c.progress ?? 0) > 0
-  );
+  if (!user) return null;
+  const inProgress = MOCK_COURSES.filter((c) => (c.progress ?? 0) > 0);
   const allCourses = MOCK_COURSES;
 
   return (
@@ -61,9 +59,7 @@ if (!user) return null;
             }}
           >
             Hey,{" "}
-            <span className="text-grad-primary">
-              {user.name.split(" ")[0]}
-            </span>{" "}
+            <span className="text-grad-primary">{user.name.split(" ")[0]}</span>{" "}
             👋
           </h1>
 
@@ -294,9 +290,7 @@ if (!user) return null;
                   href={`/dashboard/course/${course.id}/lesson/${course.modules[0]?.lessons[0]?.id ?? "intro"}`}
                 >
                   <button className="btn-primary w-full flex items-center justify-center gap-2">
-                    {(course.progress ?? 0) > 0
-                      ? "Continue"
-                      : "Start Course"}
+                    {(course.progress ?? 0) > 0 ? "Continue" : "Start Course"}
                     <ChevronRight className="w-4 h-4" />
                   </button>
                 </Link>
@@ -319,8 +313,7 @@ if (!user) return null;
               fontFamily: "'Outfit', sans-serif",
             }}
           >
-            Your Learning{" "}
-            <span className="text-grad-primary">Progress</span>
+            Your Learning <span className="text-grad-primary">Progress</span>
           </h3>
 
           <p className="text-sm" style={{ color: "var(--txt-2)" }}>
@@ -348,10 +341,7 @@ if (!user) return null;
               >
                 {value}
               </p>
-              <p
-                className="text-xs"
-                style={{ color: "var(--txt-3)" }}
-              >
+              <p className="text-xs" style={{ color: "var(--txt-3)" }}>
                 {label}
               </p>
             </div>

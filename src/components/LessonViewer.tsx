@@ -1,436 +1,287 @@
 "use client";
 // src/components/LessonViewer.tsx
-import { useState, useRef, useEffect } from "react";
+
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  ArrowLeft, ChevronRight, ChevronLeft, Mic, Square,
-  RotateCcw, CheckCircle2, BookOpen, MessageSquare,
-  TrendingUp, Sparkles, Play, Pause, Volume2,
-  SkipBack, SkipForward, CheckSquare, Menu, X,
+  ChevronLeft, ChevronRight, ChevronDown, X, BookOpen,
+  CheckCircle, Clock, Loader2, Mic,
 } from "lucide-react";
-import { MOCK_COURSES } from "../dashboard/constants";
-import { LessonType, EvaluationResult, Lesson, AudioData, DashboardCourse, Module } from "../types/dashboard";
 import { useUser } from "../context/UserContext";
+import { ListeningCardPlayer } from "@/components/listening/ListeningCardPlayer";
+import { useListeningCards } from "@/hooks/useListeningCards";
 
-// ─────────────────────────────────────────────────────────────
-// Listening Player Component
-// ─────────────────────────────────────────────────────────────
-function ListeningPlayer({ audio }: { audio: AudioData }) {
-  const [playing, setPlaying] = useState(false);
-  const [seconds, setSeconds] = useState(0);
-  const [speedIdx, setSpeedIdx] = useState(1);
-  const [volume, setVolume] = useState(0.8);
-  const timerRef = useRef<any>(null);
-  const speeds = [0.75, 1, 1.25, 1.5];
-  const BAR_COUNT = 60;
+// ─── Types ────────────────────────────────────────────────────────────────────
 
-  const barHeights = useRef(
-    Array.from({ length: BAR_COUNT }, (_, i) =>
-      20 + Math.abs(Math.sin(i * 0.5) * 22) + ((i * 7) % 10)
-    )
-  );
-
-  useEffect(() => {
-    if (playing) {
-      timerRef.current = setInterval(() => {
-        setSeconds((s) => {
-          const next = Math.min(s + speeds[speedIdx], audio.durationSeconds);
-          if (next >= audio.durationSeconds) setPlaying(false);
-          return next;
-        });
-      }, 1000);
-    } else {
-      clearInterval(timerRef.current);
-    }
-    return () => clearInterval(timerRef.current);
-  }, [playing, speedIdx]);
-
-  const pct = audio.durationSeconds ? seconds / audio.durationSeconds : 0;
-  const playedBars = Math.round(pct * BAR_COUNT);
-  const words = audio.transcript.split(" ");
-  const activeWord = Math.floor(pct * words.length);
-
-  const fmt = (s: number) => {
-    const m = Math.floor(s / 60);
-    return `${m}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-  };
-
-  const seek = (e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const p = (e.clientX - rect.left) / rect.width;
-    setSeconds(Math.round(p * audio.durationSeconds));
-  };
-
-  return (
-    <div className="space-y-6">
-      {/* Track Info */}
-      <div className="flex items-center gap-4">
-        <div className="w-14 h-14 rounded-xl flex items-center justify-center text-2xl"
-          style={{
-            background: "linear-gradient(135deg, rgba(6,182,212,0.3), rgba(79,70,229,0.3))",
-          }}>
-          🎧
-        </div>
-        <div className="flex-1">
-          <p className="font-bold text-base" style={{ color: "var(--txt)" }}>{audio.title}</p>
-          <p className="text-xs mt-0.5" style={{ color: "var(--txt-3)", fontFamily: "var(--mono)" }}>
-            {audio.subtitle}
-          </p>
-        </div>
-        <span className="text-xs px-3 py-1.5 rounded-lg"
-          style={{
-            fontFamily: "var(--mono)",
-            color: "var(--cyan)",
-            background: "rgba(6,182,212,0.1)",
-            border: "1px solid rgba(6,182,212,0.2)",
-          }}>
-          AI Transcript
-        </span>
-      </div>
-
-      {/* Waveform */}
-      <div
-        className="relative h-14 rounded-xl cursor-pointer overflow-hidden"
-        style={{ background: "rgba(255,255,255,0.04)", border: "1px solid var(--stroke)" }}
-        onClick={seek}>
-        <div className="flex items-center gap-[2px] h-full px-3 py-2">
-          {barHeights.current.map((h, i) => (
-            <div
-              key={i}
-              className="flex-1 rounded-sm min-w-[2px] transition-colors"
-              style={{
-                height: h,
-                background: i < playedBars ? "var(--primary-lt)" : "rgba(129,140,248,0.22)",
-              }}
-            />
-          ))}
-        </div>
-        <div
-          className="absolute top-0 bottom-0 w-0.5 bg-white opacity-60 pointer-events-none"
-          style={{ left: `${pct * 100}%`, transition: "left 0.2s linear" }}
-        />
-      </div>
-
-      {/* Time */}
-      <div className="flex justify-between text-xs" style={{ color: "var(--txt-3)", fontFamily: "var(--mono)" }}>
-        <span>{fmt(seconds)}</span>
-        <span>{speeds[speedIdx]}x</span>
-        <span>{fmt(audio.durationSeconds)}</span>
-      </div>
-
-      {/* Controls */}
-      <div className="flex items-center justify-center gap-4">
-        <button
-          onClick={() => setSeconds(s => Math.max(0, s - 10))}
-          className="w-9 h-9 rounded-lg flex items-center justify-center"
-          style={{ background: "rgba(255,255,255,0.08)", border: "1px solid var(--stroke)" }}>
-          <span style={{ color: "var(--txt-2)", fontFamily: "var(--mono)", fontSize: 12 }}>-10s</span>
-        </button>
-        <button
-          onClick={() => setPlaying(p => !p)}
-          className="w-14 h-14 rounded-full flex items-center justify-center"
-          style={{ background: "var(--grad-p)", boxShadow: "0 4px 18px rgba(79,70,229,0.5)" }}>
-          {playing
-            ? <Pause className="w-6 h-6 text-white fill-white" />
-            : <Play className="w-6 h-6 text-white fill-white ml-0.5" />}
-        </button>
-        <button
-          onClick={() => setSeconds(s => Math.min(audio.durationSeconds, s + 10))}
-          className="w-9 h-9 rounded-lg flex items-center justify-center"
-          style={{ background: "rgba(255,255,255,0.08)", border: "1px solid var(--stroke)" }}>
-          <span style={{ color: "var(--txt-2)", fontFamily: "var(--mono)", fontSize: 12 }}>+10s</span>
-        </button>
-        <button
-          onClick={() => setSpeedIdx(i => (i + 1) % speeds.length)}
-          className="h-9 px-3 rounded-lg text-xs font-bold"
-          style={{
-            fontFamily: "var(--mono)",
-            background: "rgba(255,255,255,0.08)",
-            border: "1px solid var(--stroke)",
-            color: "var(--txt-2)",
-          }}>
-          Speed
-        </button>
-      </div>
-
-      {/* Volume */}
-      <div className="flex items-center gap-3">
-        <Volume2 className="w-4 h-4" style={{ color: "var(--txt-3)" }} />
-        <input
-          type="range" min={0} max={1} step={0.01}
-          value={volume}
-          onChange={e => setVolume(Number(e.target.value))}
-          className="flex-1 h-1 rounded-full appearance-none cursor-pointer"
-          style={{
-            background: `linear-gradient(to right, #818cf8 ${volume * 100}%, rgba(255,255,255,0.1) ${volume * 100}%)`,
-          }}
-        />
-        <span className="text-xs w-7 text-right" style={{ color: "var(--txt-3)", fontFamily: "var(--mono)" }}>
-          {Math.round(volume * 100)}%
-        </span>
-      </div>
-
-      {/* Transcript */}
-      <div className="space-y-3">
-        <p className="text-xs uppercase tracking-widest" style={{ color: "var(--txt-3)", fontFamily: "var(--mono)" }}>
-          Transcript
-        </p>
-        <div
-          className="p-4 rounded-xl text-sm leading-relaxed"
-          style={{ background: "rgba(255,255,255,0.04)", border: "1px solid var(--stroke)" }}>
-          {words.map((word, i) => (
-            <span
-              key={i}
-              className="rounded-sm transition-colors mr-1"
-              style={{
-                color: i < activeWord ? "var(--primary-lt)" : i === activeWord ? "var(--txt)" : "var(--txt2)",
-                background: i === activeWord ? "rgba(129,140,248,0.25)" : "transparent",
-                padding: "0 1px",
-              }}>
-              {word}
-            </span>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
+interface CardProgress {
+  listening_done: boolean;
+  speaking_done: boolean;
+  completed: boolean;
+  listening_score?: number;
+  speaking_score?: number;
 }
 
-// ─────────────────────────────────────────────────────────────
-// Quiz Component
-// ─────────────────────────────────────────────────────────────
-function QuizLesson({ lesson }: { lesson: Lesson }) {
-  const [selected, setSelected] = useState<Record<string, string>>({});
-  const [submitted, setSubmitted] = useState(false);
+// lessonId → CardProgress
+type LessonProgressMap = Record<string, CardProgress>;
 
-  const questions = lesson.questions ?? [];
-  const score = submitted
-    ? questions.filter(q => selected[q.id] === q.correctOptionId).length
-    : 0;
+// ─── helpers ─────────────────────────────────────────────────────────────────
+
+function LessonIcon({ type }: { type: string }) {
+  if (type === "listening") return <span>🎧</span>;
+  if (type === "quiz" || type === "exercise") return <span>✏️</span>;
+  if (type === "reading") return <span>📖</span>;
+  return <span>📄</span>;
+}
+
+// ─── ModuleGroup ──────────────────────────────────────────────────────────────
+
+function ModuleGroup({
+  mod, mi, lessonId, cardIndex, lessonCards,
+  cardsVisible, defaultOpen, navigate, setCardIndex, onToggleCards,
+  progressMap, completedCards,
+}: {
+  mod: any; mi: number; lessonId: string;
+  cardIndex: number; lessonCards: any[];
+  cardsVisible: boolean;
+  defaultOpen: boolean;
+  navigate: (l: any) => void;
+  setCardIndex: (i: number) => void;
+  onToggleCards: () => void;
+  progressMap: LessonProgressMap;
+  completedCards: Set<string>; // card ids the student finished this session
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+
+  useEffect(() => {
+    if (defaultOpen) setOpen(true);
+  }, [defaultOpen]);
+
+  // A lesson is "done" if it came from the DB as completed OR we just finished it
+  const isLessonDone = (l: any) =>
+    l.completed || !!progressMap[String(l.id)]?.completed;
+
+  const completedInModule = mod.lessons.filter((l: any) => isLessonDone(l)).length;
+  const moduleAllDone     = completedInModule === mod.lessons.length && mod.lessons.length > 0;
 
   return (
-    <div className="space-y-6">
-      {questions.map((q, qi) => (
-        <div key={q.id} className="p-6 rounded-xl space-y-4"
-          style={{ background: "rgba(255,255,255,0.09)", border: "1px solid var(--stroke-hi)" }}>
-          <p className="font-semibold text-sm" style={{ color: "var(--txt)" }}>
-            {qi + 1}. {q.question}
+    <div style={{ marginBottom: 2 }}>
+      {/* Module header */}
+      <button
+        onClick={() => setOpen(o => !o)}
+        style={{
+          width: "100%", display: "flex", alignItems: "center", gap: 8,
+          padding: "8px 10px", borderRadius: 10,
+          background: open ? "rgba(99,102,241,0.08)" : "transparent",
+          border: "none", cursor: "pointer", transition: "background 0.15s",
+        }}
+        onMouseEnter={e => (e.currentTarget.style.background = "rgba(99,102,241,0.08)")}
+        onMouseLeave={e => (e.currentTarget.style.background = open ? "rgba(99,102,241,0.08)" : "transparent")}
+      >
+        {/* Module number badge — green when all lessons done */}
+        <div style={{
+          width: 22, height: 22, borderRadius: 7, flexShrink: 0,
+          background: moduleAllDone ? "rgba(52,211,153,0.2)" : "rgba(99,102,241,0.2)",
+          display: "flex", alignItems: "center", justifyContent: "center",
+          fontSize: 10, fontWeight: 800,
+          color: moduleAllDone ? "#34d399" : "#818cf8",
+          transition: "background 0.3s, color 0.3s",
+        }}>
+          {moduleAllDone
+            ? <CheckCircle style={{ width: 12, height: 12 }} />
+            : mi + 1}
+        </div>
+        <div style={{ flex: 1, textAlign: "left", minWidth: 0 }}>
+          <p style={{
+            fontSize: 11, fontWeight: 700, margin: 0,
+            textTransform: "uppercase", letterSpacing: "0.05em",
+            whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+            color: moduleAllDone ? "#34d399" : "var(--txt-2)",
+            transition: "color 0.3s",
+          }}>{mod.title}</p>
+          <p style={{ fontSize: 10, color: "var(--txt-3)", margin: 0 }}>
+            {completedInModule}/{mod.lessons.length} lessons
           </p>
-          <div className="space-y-2">
-            {q.options.map(opt => {
-              const isSelected = selected[q.id] === opt.id;
-              const isCorrect = submitted && opt.id === q.correctOptionId;
-              const isWrong = submitted && isSelected && opt.id !== q.correctOptionId;
+        </div>
+        <ChevronDown style={{
+          width: 13, height: 13, color: "var(--txt-3)", flexShrink: 0,
+          transform: open ? "rotate(0deg)" : "rotate(-90deg)",
+          transition: "transform 0.2s",
+        }} />
+      </button>
+
+      {/* Lessons */}
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2, ease: "easeInOut" }}
+            style={{ overflow: "hidden", paddingLeft: 10 }}
+          >
+            {mod.lessons.map((l: any, li: number) => {
+              const isActiveLesson = String(l.id) === String(lessonId);
+              const lessonDone     = isLessonDone(l);
+
               return (
-                <button
-                  key={opt.id}
-                  disabled={submitted}
-                  onClick={() => setSelected(s => ({ ...s, [q.id]: opt.id }))}
-                  className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-left transition-all"
-                  style={{
-                    border: `1px solid ${isCorrect ? "rgba(16,185,129,0.5)" : isWrong ? "rgba(244,63,94,0.45)" : isSelected ? "rgba(129,140,248,0.5)" : "var(--stroke)"}`,
-                    background: isCorrect ? "rgba(16,185,129,0.1)" : isWrong ? "rgba(244,63,94,0.08)" : isSelected ? "rgba(129,140,248,0.12)" : "rgba(255,255,255,0.04)",
-                  }}>
-                  <div
-                    className="w-5 h-5 rounded-full flex-shrink-0 border"
-                    style={{
-                      borderColor: isCorrect ? "#10b981" : isWrong ? "#f43f5e" : isSelected ? "#818cf8" : "var(--stroke)",
-                      background: isCorrect ? "#10b981" : isWrong ? "#f43f5e" : "transparent",
+                <div key={l.id} style={{ marginBottom: 1 }}>
+                  {/* Lesson row */}
+                  <motion.div
+                    whileHover={{ x: 2 }}
+                    onClick={() => {
+                      if (isActiveLesson) {
+                        onToggleCards();
+                      } else {
+                        navigate(l);
+                      }
                     }}
-                  />
-                  <span className="text-sm" style={{ color: "var(--txt2)" }}>{opt.text}</span>
-                </button>
+                    style={{
+                      display: "flex", alignItems: "center", gap: 8,
+                      padding: "6px 8px", borderRadius: 9, cursor: "pointer",
+                      background: isActiveLesson
+                        ? "rgba(99,102,241,0.12)"
+                        : lessonDone ? "rgba(52,211,153,0.05)" : "transparent",
+                      borderLeft: `2px solid ${
+                        isActiveLesson ? "#6366f1"
+                        : lessonDone   ? "rgba(52,211,153,0.4)"
+                        : "transparent"
+                      }`,
+                      transition: "background 0.15s, border-color 0.3s",
+                    }}
+                    onMouseEnter={e => {
+                      if (!isActiveLesson)
+                        (e.currentTarget as HTMLElement).style.background =
+                          lessonDone ? "rgba(52,211,153,0.08)" : "var(--gl-fill)";
+                    }}
+                    onMouseLeave={e => {
+                      if (!isActiveLesson)
+                        (e.currentTarget as HTMLElement).style.background =
+                          lessonDone ? "rgba(52,211,153,0.05)" : "transparent";
+                    }}
+                  >
+                    {/* Lesson icon */}
+                    <div style={{
+                      width: 26, height: 26, borderRadius: 8, flexShrink: 0,
+                      background: lessonDone
+                        ? "rgba(52,211,153,0.15)"
+                        : isActiveLesson ? "rgba(99,102,241,0.2)" : "var(--gl-fill-md)",
+                      border: `1px solid ${lessonDone ? "rgba(52,211,153,0.3)" : "var(--gl-stroke)"}`,
+                      display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12,
+                      transition: "background 0.3s, border-color 0.3s",
+                    }}>
+                      {lessonDone
+                        ? <CheckCircle style={{ width: 13, height: 13, color: "#34d399" }} />
+                        : <LessonIcon type={l.type ?? "listening"} />}
+                    </div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <p style={{
+                        fontSize: 12, margin: 0,
+                        color: lessonDone   ? "#34d399"
+                              : isActiveLesson ? "var(--txt)"
+                              : "var(--txt-2)",
+                        fontWeight: isActiveLesson ? 700 : lessonDone ? 600 : 400,
+                        whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+                        transition: "color 0.3s",
+                      }}>
+                        {li + 1}. {l.title}
+                      </p>
+                      {l.duration_minutes && (
+                        <p style={{ fontSize: 10, color: "var(--txt-3)", margin: 0 }}>{l.duration_minutes} min</p>
+                      )}
+                    </div>
+                    {/* Chevron for active lesson card toggle */}
+                    {isActiveLesson && lessonCards.length > 0 && (
+                      <ChevronDown style={{
+                        width: 12, height: 12, color: "#818cf8", flexShrink: 0,
+                        transform: cardsVisible ? "rotate(0deg)" : "rotate(-90deg)",
+                        transition: "transform 0.2s",
+                      }} />
+                    )}
+                  </motion.div>
+
+                  {/* Cards list under active lesson */}
+                  <AnimatePresence initial={false}>
+                    {isActiveLesson && cardsVisible && lessonCards.length > 0 && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.18 }}
+                        style={{ overflow: "hidden", paddingLeft: 14, paddingTop: 2, paddingBottom: 4 }}
+                      >
+                        {lessonCards.map((c: any, ci: number) => {
+                          const isActiveCard = ci === cardIndex;
+                          const cardDone     = completedCards.has(String(c.id));
+
+                          return (
+                            <motion.div
+                              key={c.id}
+                              whileHover={{ x: 2 }}
+                              onClick={e => { e.stopPropagation(); setCardIndex(ci); }}
+                              style={{
+                                display: "flex", alignItems: "center", gap: 7,
+                                padding: "4px 8px", borderRadius: 7, cursor: "pointer",
+                                background: isActiveCard
+                                  ? "rgba(99,102,241,0.10)"
+                                  : cardDone ? "rgba(52,211,153,0.05)" : "transparent",
+                                borderLeft: `2px solid ${
+                                  isActiveCard ? "#818cf8"
+                                  : cardDone   ? "rgba(52,211,153,0.4)"
+                                  : "rgba(99,102,241,0.15)"
+                                }`,
+                                marginBottom: 1, transition: "background 0.15s, border-color 0.3s",
+                              }}
+                              onMouseEnter={e => {
+                                if (!isActiveCard)
+                                  (e.currentTarget as HTMLElement).style.background =
+                                    cardDone ? "rgba(52,211,153,0.08)" : "var(--gl-fill)";
+                              }}
+                              onMouseLeave={e => {
+                                if (!isActiveCard)
+                                  (e.currentTarget as HTMLElement).style.background =
+                                    cardDone ? "rgba(52,211,153,0.05)" : "transparent";
+                              }}
+                            >
+                              {/* Card number badge */}
+                              <div style={{
+                                width: 18, height: 18, borderRadius: 5, flexShrink: 0,
+                                background: cardDone
+                                  ? "rgba(52,211,153,0.2)"
+                                  : isActiveCard ? "rgba(99,102,241,0.25)" : "var(--gl-fill-md)",
+                                border: `1px solid ${
+                                  cardDone   ? "rgba(52,211,153,0.4)"
+                                  : isActiveCard ? "rgba(99,102,241,0.4)" : "var(--gl-stroke)"
+                                }`,
+                                display: "flex", alignItems: "center", justifyContent: "center",
+                                fontSize: 9, fontWeight: 700,
+                                color: cardDone ? "#34d399" : isActiveCard ? "#818cf8" : "var(--txt-3)",
+                                transition: "all 0.3s",
+                              }}>
+                                {cardDone
+                                  ? <CheckCircle style={{ width: 10, height: 10 }} />
+                                  : ci + 1}
+                              </div>
+                              <p style={{
+                                fontSize: 11, margin: 0, flex: 1,
+                                color: cardDone   ? "#34d399"
+                                      : isActiveCard ? "var(--txt)"
+                                      : "var(--txt-3)",
+                                fontWeight: isActiveCard ? 600 : cardDone ? 500 : 400,
+                                whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+                                transition: "color 0.3s",
+                              }}>
+                                {cardDone ? "✓" : "🎧"} {c.title}
+                              </p>
+                            </motion.div>
+                          );
+                        })}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
               );
             })}
-          </div>
-          {submitted && (
-            <p className="text-xs p-3 rounded-lg"
-              style={{ background: "rgba(79,70,229,0.1)", color: "#818cf8", border: "1px solid rgba(79,70,229,0.2)" }}>
-              💡 {q.explanation}
-            </p>
-          )}
-        </div>
-      ))}
-
-      {!submitted ? (
-        <button
-          onClick={() => setSubmitted(true)}
-          disabled={Object.keys(selected).length < questions.length}
-          className="flex items-center gap-2 px-6 py-3 rounded-xl font-bold"
-          style={{
-            background: "var(--grad-p)",
-            color: "white",
-            opacity: Object.keys(selected).length < questions.length ? 0.5 : 1,
-          }}>
-          <CheckSquare className="w-4 h-4" /> Submit Answers
-        </button>
-      ) : (
-        <div
-          className="p-5 rounded-xl text-center"
-          style={{
-            background: score === questions.length ? "rgba(16,185,129,0.1)" : "rgba(79,70,229,0.1)",
-            border: `1px solid ${score === questions.length ? "rgba(16,185,129,0.3)" : "rgba(79,70,229,0.3)"}`,
-          }}>
-          <p className="text-2xl font-black" style={{ color: "var(--txt)" }}>
-            {score}/{questions.length} Correct
-          </p>
-          <p className="text-sm mt-1" style={{ color: "var(--txt2)" }}>
-            {score === questions.length ? "🎉 Perfect score!" : "👍 Good job! Review the explanations above."}
-          </p>
-          {score < questions.length && (
-            <button
-              onClick={() => { setSelected({}); setSubmitted(false); }}
-              className="mt-3 px-4 py-2 rounded-lg text-sm"
-              style={{ background: "rgba(255,255,255,0.08)", border: "1px solid var(--stroke)", color: "var(--txt2)" }}>
-              Try Again
-            </button>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────
-// Speaking Practice Component
-// ─────────────────────────────────────────────────────────────
-function SpeakingPractice({ lesson, onComplete }: { lesson: Lesson; onComplete: (r: EvaluationResult) => void }) {
-  const [isRecording, setIsRecording] = useState(false);
-  const [isEvaluating, setIsEvaluating] = useState(false);
-  const [audioUrl, setAudioUrl] = useState<string | null>(null);
-  const [timer, setTimer] = useState(0);
-  const mediaRecorder = useRef<MediaRecorder | null>(null);
-  const chunks = useRef<Blob[]>([]);
-
-  useEffect(() => {
-    let id: any;
-    if (isRecording) id = setInterval(() => setTimer(t => t + 1), 1000);
-    else setTimer(0);
-    return () => clearInterval(id);
-  }, [isRecording]);
-
-  const start = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      mediaRecorder.current = new MediaRecorder(stream);
-      chunks.current = [];
-      mediaRecorder.current.ondataavailable = e => chunks.current.push(e.data);
-      mediaRecorder.current.onstop = () => {
-        setAudioUrl(URL.createObjectURL(new Blob(chunks.current, { type: "audio/wav" })));
-      };
-      mediaRecorder.current.start();
-      setIsRecording(true);
-    } catch {
-      alert("Please allow microphone access.");
-    }
-  };
-
-  const submit = async () => {
-    setIsEvaluating(true);
-    await new Promise(r => setTimeout(r, 2000));
-    onComplete({
-      transcript: "A variable is like a labeled box where you store data values...",
-      overallScore: 82,
-      breakdown: { accuracy: 22, clarity: 20, vocabulary: 19, fluency: 21 },
-      feedback: "Great use of analogies! Your explanation was clear and technically accurate.",
-      strengths: ["Good use of real-world analogy", "Clear pronunciation", "Correct technical terms"],
-      improvements: ["Try to elaborate more on memory allocation", 'Use "assignment operator" specifically'],
-    });
-    setIsEvaluating(false);
-  };
-
-  const fmt = (s: number) => {
-    const m = Math.floor(s / 60);
-    return `${m}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-  };
-
-  if (isEvaluating) {
-    return (
-      <div className="p-16 text-center flex flex-col items-center gap-6">
-        <div className="relative w-24 h-24">
-          <div className="absolute inset-0 rounded-full" style={{ border: "3px solid rgba(79,70,229,0.2)" }} />
-          <div className="absolute inset-0 rounded-full border-[3px] border-transparent border-t-indigo-500 animate-spin" />
-          <Sparkles className="absolute inset-0 m-auto w-9 h-9" style={{ color: "#818cf8" }} />
-        </div>
-        <h3 className="text-2xl font-black" style={{ color: "var(--txt)" }}>AI is evaluating…</h3>
-        <p className="text-sm" style={{ color: "var(--txt2)" }}>Analyzing vocabulary, accuracy, and fluency</p>
-      </div>
-    );
-  }
-
-  const hints = lesson.hints ?? [];
-
-  return (
-    <div className="p-6 space-y-6">
-      <div>
-        <p className="text-xs uppercase tracking-widest mb-3" style={{ color: "var(--txt-3)", fontFamily: "var(--mono)" }}>
-          Your Challenge
-        </p>
-        <p className="text-lg font-bold mb-3" style={{ color: "var(--txt)" }}>
-          "{lesson.prompt ?? lesson.content}"
-        </p>
-        {hints.length > 0 && (
-          <p className="text-sm leading-relaxed" style={{ color: "var(--txt2)" }}>
-            Try to use: {hints.map((h, i) => (
-              <span key={i} style={{ color: "#818cf8", fontStyle: "italic" }}>"{h}"{i < hints.length - 1 ? ", " : ""}</span>
-            ))}
-          </p>
-        )}
-      </div>
-
-      <div className="flex flex-col items-center gap-5 py-6">
-        <motion.div
-          animate={isRecording ? {
-            scale: [1, 1.06, 1],
-            boxShadow: ["0 0 0 0 rgba(244,63,94,0.4)", "0 0 0 18px rgba(244,63,94,0)", "0 0 0 0 rgba(244,63,94,0)"],
-          } : {}}
-          transition={{ repeat: Infinity, duration: 1.5 }}
-          className="w-28 h-28 rounded-full flex items-center justify-center cursor-pointer"
-          style={{
-            background: isRecording ? "rgba(244,63,94,0.12)" : "rgba(79,70,229,0.12)",
-            border: `2px solid ${isRecording ? "var(--rose)" : "rgba(79,70,229,0.4)"}`,
-          }}
-          onClick={() => isRecording ? (mediaRecorder.current?.stop(), setIsRecording(false)) : start()}>
-          <div
-            className="w-[72px] h-[72px] rounded-full flex items-center justify-center text-2xl"
-            style={{
-              background: isRecording ? "linear-gradient(135deg, #f43f5e, #fb923c)" : "var(--grad-p)",
-            }}>
-            {isRecording ? "⏹" : "🎤"}
-          </div>
-        </motion.div>
-        <div className="text-center">
-          <p className="text-2xl font-bold" style={{ color: "var(--txt)", fontFamily: "var(--mono)" }}>
-            {fmt(timer)}
-          </p>
-          <p className="text-xs mt-1" style={{ color: "var(--txt-3)" }}>
-            {isRecording ? "Recording… speak clearly" : "Tap the mic to start recording"}
-          </p>
-        </div>
-      </div>
-
-      <AnimatePresence>
-        {audioUrl && !isRecording && (
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="flex flex-col items-center gap-4">
-            <div className="flex items-center gap-3">
-              <audio src={audioUrl} controls className="h-10" />
-              <button
-                onClick={() => setAudioUrl(null)}
-                className="w-9 h-9 rounded-lg flex items-center justify-center"
-                style={{ background: "rgba(255,255,255,0.08)", border: "1px solid var(--stroke)" }}>
-                <RotateCcw className="w-4 h-4" style={{ color: "var(--txt2)" }} />
-              </button>
-            </div>
-            <button
-              onClick={submit}
-              className="flex items-center gap-2 px-6 py-3 rounded-xl font-bold"
-              style={{ background: "var(--grad-p)", color: "white" }}>
-              <Sparkles className="w-4 h-4" /> Submit for AI Evaluation
-            </button>
           </motion.div>
         )}
       </AnimatePresence>
@@ -438,473 +289,589 @@ function SpeakingPractice({ lesson, onComplete }: { lesson: Lesson; onComplete: 
   );
 }
 
-// ─────────────────────────────────────────────────────────────
-// Evaluation View
-// ─────────────────────────────────────────────────────────────
-function EvaluationView({ result, onRetry }: { result: EvaluationResult; onRetry: () => void }) {
-  return (
-    <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="p-6 space-y-6">
-      <div className="text-center">
-        <div
-          className="w-24 h-24 rounded-full mx-auto mb-4 flex items-center justify-center"
-          style={{ background: "rgba(79,70,229,0.12)", border: "3px solid rgba(79,70,229,0.4)" }}>
-          <span className="text-3xl font-black" style={{ color: "var(--txt)" }}>{result.overallScore}</span>
-        </div>
-        <h2 className="text-xl font-black mb-2" style={{ color: "var(--txt)" }}>Great Job!</h2>
-        <p className="text-sm" style={{ color: "var(--txt2)" }}>{result.feedback}</p>
-      </div>
+// ─── ListeningSection ─────────────────────────────────────────────────────────
 
-      <div className="grid grid-cols-4 gap-2">
-        {Object.entries(result.breakdown).map(([key, val]) => (
-          <div key={key} className="p-3 rounded-xl text-center" style={{ background: "rgba(255,255,255,0.06)", border: "1px solid var(--stroke)" }}>
-            <p className="text-xs uppercase tracking-wider mb-1" style={{ color: "var(--txt-3)", fontFamily: "var(--mono)" }}>{key}</p>
-            <p className="text-lg font-black" style={{ color: "var(--primary-lt)" }}>{val}/25</p>
-          </div>
-        ))}
-      </div>
+function ListeningSection({
+  lessonId, courseId, cardIndex, setCardIndex, onCardsLoaded, onCardComplete,
+  completedCards,
+}: {
+  lessonId: string; courseId: string;
+  cardIndex: number; setCardIndex: (i: number) => void;
+  onCardsLoaded: (cards: any[]) => void;
+  onCardComplete: (cardId: string, score?: number) => void;
+  completedCards: Set<string>;
+}) {
+  const { cards, loading } = useListeningCards(courseId);
+  const lessonCards = cards.filter((c: any) => String(c.lesson_id) === String(lessonId));
 
-      <div className="grid grid-cols-2 gap-3">
-        <div className="p-4 rounded-xl" style={{ background: "rgba(16,185,129,0.08)", border: "1px solid rgba(16,185,129,0.25)" }}>
-          <h4 className="text-xs font-bold mb-2" style={{ color: "var(--green)" }}>✓ Strengths</h4>
-          <ul className="space-y-1">
-            {result.strengths.map((s, i) => (
-              <li key={i} className="text-xs" style={{ color: "var(--txt2)" }}>• {s}</li>
-            ))}
-          </ul>
-        </div>
-        <div className="p-4 rounded-xl" style={{ background: "rgba(249,115,22,0.08)", border: "1px solid rgba(249,115,22,0.25)" }}>
-          <h4 className="text-xs font-bold mb-2" style={{ color: "var(--orange)" }}>↑ Improve</h4>
-          <ul className="space-y-1">
-            {result.improvements.map((s, i) => (
-              <li key={i} className="text-xs" style={{ color: "var(--txt2)" }}>• {s}</li>
-            ))}
-          </ul>
-        </div>
-      </div>
+  useEffect(() => {
+    if (loading) return;
+    onCardsLoaded(lessonCards);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, lessonId]);
 
-      <div className="flex justify-center gap-3">
-        <button
-          onClick={onRetry}
-          className="px-4 py-2 rounded-lg text-sm"
-          style={{ background: "rgba(255,255,255,0.08)", border: "1px solid var(--stroke)", color: "var(--txt2)" }}>
-          ↺ Try Again
-        </button>
-        <button className="px-4 py-2 rounded-lg text-sm font-semibold"
-          style={{ background: "var(--grad-p)", color: "white" }}>
-          Next Lesson →
-        </button>
-      </div>
-    </motion.div>
+  if (loading) return (
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: "64px 0" }}>
+      <Loader2 className="animate-spin" style={{ width: 20, height: 20, color: "var(--txt-3)" }} />
+    </div>
   );
-}
 
-// ─────────────────────────────────────────────────────────────
-// Main Lesson Viewer Component
-// ─────────────────────────────────────────────────────────────
-export default function LessonViewer() {
-  const params = useParams();
-  const router = useRouter();
-  const { user } = useUser();
-  
-  const [evaluation, setEvaluation] = useState<EvaluationResult | null>(null);
-  const [completedLessons, setCompletedLessons] = useState<Set<string>>(new Set());
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  if (lessonCards.length === 0) return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12, padding: "64px 0" }}>
+      <span style={{ fontSize: 36 }}>🎧</span>
+      <p style={{ fontSize: 13, color: "var(--txt-3)" }}>No cards yet for this lesson.</p>
+    </div>
+  );
 
-  const courseId = params?.id as string;
-  const lessonId = params?.lessonId as string;
+  const card    = lessonCards[Math.min(cardIndex, lessonCards.length - 1)];
+  const isFirst = cardIndex === 0;
+  const isLast  = cardIndex === lessonCards.length - 1;
+  const progressPct = Math.round(((cardIndex + 1) / lessonCards.length) * 100);
 
-  const course = MOCK_COURSES.find(c => c.id === courseId);
-  const allLessons = course?.modules.flatMap(m => m.lessons) ?? [];
-  const lessonIdx = allLessons.findIndex(l => l.id === lessonId);
-  const lesson = allLessons[lessonIdx];
-  const prevLesson = allLessons[lessonIdx - 1] ?? null;
-  const nextLesson = allLessons[lessonIdx + 1] ?? null;
+  // How many cards done out of total for this lesson
+  const doneCount = lessonCards.filter(c => completedCards.has(String(c.id))).length;
+  const allDone   = doneCount === lessonCards.length;
 
-  const totalLessonsCount = allLessons.length;
-  const completedCount = completedLessons.size;
-  const progressPct = Math.round((completedCount / totalLessonsCount) * 100);
-
-  const toggleComplete = () => {
-    if (!lesson) return;
-    setCompletedLessons(prev => {
-      const next = new Set(prev);
-      if (next.has(lesson.id)) next.delete(lesson.id);
-      else next.add(lesson.id);
-      return next;
-    });
+  const handleNext = () => {
+    // Mark current card done when moving off it
+    onCardComplete(String(card.id));
+    if (!isLast) setCardIndex(cardIndex + 1);
   };
-
-  const goToLesson = (newLessonId: string) => {
-    setEvaluation(null);
-    router.push(`/dashboard/course/${courseId}/lesson/${newLessonId}`);
-  };
-
-  const typeIcons: Record<string, string> = {
-    [LessonType.READING]: "📖",
-    [LessonType.VIDEO]: "▶",
-    [LessonType.LISTENING]: "🎧",
-    [LessonType.SPEAKING]: "🎤",
-    [LessonType.EXERCISE]: "✏️",
-  };
-
-  const typeBadgeStyle: Record<string, { bg: string; color: string }> = {
-    [LessonType.READING]:   { bg: "rgba(129,140,248,0.15)", color: "#818cf8" },
-    [LessonType.VIDEO]:     { bg: "rgba(168,85,247,0.15)", color: "#a855f7" },
-    [LessonType.LISTENING]: { bg: "rgba(6,182,212,0.15)",  color: "#06b6d4" },
-    [LessonType.SPEAKING]:  { bg: "rgba(249,115,22,0.15)", color: "#f97316" },
-    [LessonType.EXERCISE]:  { bg: "rgba(16,185,129,0.15)", color: "#10b981" },
-  };
-
-  if (!course || !lesson) {
-    return (
-      <div className="min-h-screen flex items-center justify-center" style={{ background: "var(--bg)" }}>
-        <div className="text-center">
-          <p style={{ color: "var(--txt)" }}>Lesson not found</p>
-          <button
-            onClick={() => router.push("/dashboard/courses")}
-            className="mt-4 px-6 py-2 rounded-xl"
-            style={{ background: "var(--grad-p)", color: "white" }}>
-            Back to Courses
-          </button>
-        </div>
-      </div>
-    );
-  }
 
   return (
-    <div
-      className="min-h-screen flex flex-col"
-      style={{ background: "var(--bg)", fontFamily: "var(--font)", fontSize: 14 }}>
-      
-      {/* ── TOPBAR ── */}
-      <header
-        className="h-14 flex items-center justify-between px-5 relative z-20"
-        style={{
-          background: "rgba(255,255,255,0.06)",
-          backdropFilter: "blur(30px)",
-          borderBottom: "1px solid var(--stroke)",
-        }}>
-        {/* Logo */}
+    <div>
+      {/* Progress bar */}
+      <div style={{ marginBottom: 20 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+          <span style={{ fontSize: 11, color: "var(--txt-3)", fontWeight: 600 }}>
+            Card {cardIndex + 1} of {lessonCards.length}
+          </span>
+          <span style={{ fontSize: 11, color: allDone ? "#34d399" : "var(--txt-3)" }}>
+            {allDone ? "✓ All done" : `${doneCount}/${lessonCards.length} done`}
+          </span>
+        </div>
+        <div style={{ display: "flex", gap: 5, alignItems: "center" }}>
+          {lessonCards.map((c, i) => {
+            const isDone = completedCards.has(String(c.id));
+            return (
+              <button key={c.id} onClick={() => setCardIndex(i)} style={{
+                height: 4, borderRadius: 99, border: "none", cursor: "pointer", padding: 0,
+                width: i === cardIndex ? 24 : 8, flexShrink: 0,
+                background: isDone ? "#34d399" : i === cardIndex ? "#6366f1" : "var(--gl-stroke)",
+                transition: "all 0.3s",
+              }} />
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Card */}
+      <AnimatePresence mode="wait">
+        <motion.div key={`${lessonId}-${card.id}`}
+          initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: -30 }} transition={{ duration: 0.2 }}>
+          <ListeningCardPlayer card={card} />
+        </motion.div>
+      </AnimatePresence>
+
+      {/* Nav buttons */}
+      <div style={{ display: "flex", justifyContent: "space-between", marginTop: 20, gap: 12 }}>
         <button
-          onClick={() => router.push("/dashboard")}
-          className="text-lg font-bold flex items-center gap-1">
-          <span style={{ background: "var(--grad-p)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>Engi</span>
-          <span style={{ color: "var(--txt)" }}>Dev</span>
+          onClick={() => setCardIndex(Math.max(0, cardIndex - 1))}
+          disabled={isFirst} className="btn-glass"
+          style={{
+            display: "flex", alignItems: "center", gap: 8,
+            padding: "10px 20px", borderRadius: 12, fontSize: 13, fontWeight: 600,
+            opacity: isFirst ? 0.4 : 1, cursor: isFirst ? "not-allowed" : "pointer",
+          }}
+        >
+          <ChevronLeft style={{ width: 15, height: 15 }} /> Previous Card
         </button>
 
-        {/* Center */}
-        <div className="flex items-center gap-3">
-          <span className="text-xs font-semibold max-w-[300px] truncate" style={{ color: "var(--txt2)" }}>
-            {course.title}
-          </span>
-          <span style={{ color: "var(--txt3)" }}>·</span>
-          <span className="text-xs" style={{ color: "var(--txt-3)", fontFamily: "var(--mono)" }}>
-            {lessonIdx + 1} / {totalLessonsCount}
-          </span>
-        </div>
-
-        {/* Right */}
-        <div className="flex items-center gap-3">
-          <button
-            onClick={toggleComplete}
-            className="px-4 py-1.5 rounded-xl text-xs font-bold"
-            style={{
-              background: completedLessons.has(lesson.id) ? "rgba(16,185,129,0.3)" : "rgba(16,185,129,0.15)",
-              color: completedLessons.has(lesson.id) ? "#34d399" : "#10b981",
-              border: "1px solid rgba(16,185,129,0.3)",
-            }}>
-            {completedLessons.has(lesson.id) ? "✓ Completed" : "✓ Mark Complete"}
-          </button>
-          <button
-            onClick={() => router.push("/dashboard/courses")}
-            className="w-8 h-8 rounded-lg flex items-center justify-center"
-            style={{ background: "rgba(255,255,255,0.08)", border: "1px solid var(--stroke)" }}>
-            <X className="w-4 h-4" style={{ color: "var(--txt2)" }} />
-          </button>
-        </div>
-      </header>
-
-      {/* ── BODY ── */}
-      <div className="flex flex-1 overflow-hidden">
-        
-        {/* ── SIDEBAR ── */}
-        <aside
-          className="hidden md:flex flex-col overflow-y-auto"
+        <button
+          onClick={handleNext}
+          disabled={isLast && allDone}
+          className={isLast ? "btn-glass" : "btn-primary"}
           style={{
-            width: 280,
-            background: "rgba(0,0,0,0.2)",
-            borderRight: "1px solid var(--stroke)",
-          }}>
-          {/* Course Info */}
-          <div className="p-4" style={{ borderBottom: "1px solid var(--stroke)" }}>
-            <p className="text-xs font-bold" style={{ color: "var(--txt)" }}>{course.title}</p>
-            <div className="mt-3 h-1 rounded" style={{ background: "rgba(255,255,255,0.08)" }}>
-              <div
-                className="h-full rounded"
-                style={{ width: `${progressPct}%`, background: "var(--grad-p)" }}
-              />
-            </div>
-            <p className="text-xs mt-1" style={{ color: "var(--txt-3)", fontFamily: "var(--mono)" }}>
-              {completedCount}/{totalLessonsCount} lessons
-            </p>
-          </div>
-
-          {/* Modules */}
-          <div className="flex-1 overflow-y-auto">
-            {course.modules.map((mod, mi) => (
-              <ModuleSection
-                key={mod.id}
-                module={mod}
-                moduleIndex={mi}
-                currentLessonId={lessonId}
-                completedLessons={completedLessons}
-                onSelectLesson={goToLesson}
-                typeIcons={typeIcons}
-              />
-            ))}
-          </div>
-        </aside>
-
-        {/* ── MAIN CONTENT ── */}
-        <main className="flex-1 flex flex-col overflow-hidden">
-          {/* Lesson Content */}
-          <div className="flex-1 overflow-y-auto p-6">
-            <div className="max-w-[900px] mx-auto space-y-5">
-              {/* Header */}
-              <div>
-                <span
-                  className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold mb-3"
-                  style={{
-                    background: typeBadgeStyle[lesson.type]?.bg,
-                    color: typeBadgeStyle[lesson.type]?.color,
-                    border: `1px solid ${typeBadgeStyle[lesson.type]?.color}40`,
-                    fontFamily: "var(--mono)",
-                  }}>
-                  {typeIcons[lesson.type]} {lesson.type.toUpperCase()}
-                </span>
-                <h1 className="text-xl font-black" style={{ color: "var(--txt)", letterSpacing: "-0.02em" }}>
-                  {lesson.title}
-                </h1>
-                <p className="text-sm mt-1" style={{ color: "var(--txt2)" }}>{lesson.description}</p>
-              </div>
-
-              {/* Content Card */}
-              <div
-                className="rounded-xl overflow-hidden"
-                style={{ background: "rgba(255,255,255,0.09)", border: "1px solid var(--stroke-hi)" }}>
-                
-                {lesson.type === LessonType.VIDEO && (
-                  <div className="aspect-video bg-black">
-                    <iframe
-                      className="w-full h-full"
-                      src={lesson.videoUrl}
-                      allowFullScreen
-                    />
-                  </div>
-                )}
-
-                {lesson.type === LessonType.LISTENING && lesson.audio && (
-                  <div className="p-6">
-                    <ListeningPlayer audio={lesson.audio} />
-                  </div>
-                )}
-
-                {lesson.type === LessonType.SPEAKING && (
-                  evaluation
-                    ? <EvaluationView result={evaluation} onRetry={() => setEvaluation(null)} />
-                    : <SpeakingPractice lesson={lesson} onComplete={setEvaluation} />
-                )}
-
-                {lesson.type === LessonType.READING && (
-                  <div className="p-6 space-y-4">
-                    <div
-                      className="text-sm leading-relaxed"
-                      style={{ color: "var(--txt2)" }}
-                      dangerouslySetInnerHTML={{ __html: lesson.content ?? "" }}
-                    />
-                    {lesson.codeSnippet && (
-                      <div
-                        className="p-4 rounded-xl"
-                        style={{ background: "rgba(0,0,0,0.4)", border: "1px solid rgba(79,70,229,0.2)", fontFamily: "var(--mono)", fontSize: 13 }}>
-                        <pre style={{ color: "#e2e8f0", lineHeight: 1.8 }}>{lesson.codeSnippet.code}</pre>
-                        {lesson.codeSnippet.comment && (
-                          <p className="mt-2 text-xs" style={{ color: "rgba(238,242,255,0.3)" }}>{lesson.codeSnippet.comment}</p>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {lesson.type === LessonType.EXERCISE && (
-                  <div className="p-6">
-                    <QuizLesson lesson={lesson} />
-                  </div>
-                )}
-              </div>
-
-              {/* Vocabulary */}
-              {lesson.vocabulary.length > 0 && (
-                <div className="space-y-3">
-                  <p className="text-xs uppercase tracking-widest" style={{ color: "var(--txt-3)", fontFamily: "var(--mono)" }}>
-                    Vocabulary
-                  </p>
-                  <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))" }}>
-                    {lesson.vocabulary.map((v, i) => (
-                      <div
-                        key={i}
-                        className="p-4 rounded-xl"
-                        style={{ background: "rgba(79,70,229,0.08)", border: "1px solid rgba(79,70,229,0.2)" }}>
-                        <p className="text-sm font-bold" style={{ color: "var(--primary-lt)" }}>{v.term}</p>
-                        <p className="text-xs mt-1" style={{ color: "var(--txt3)" }}>{v.definition}</p>
-                        <p className="text-xs mt-2 italic" style={{ color: "rgba(129,140,248,0.6)", borderTop: "1px solid rgba(79,70,229,0.15)", paddingTop: 8 }}>
-                          "{v.example}"
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Notes */}
-              <div
-                className="p-5 rounded-xl space-y-3"
-                style={{ background: "rgba(255,255,255,0.06)", border: "1px solid var(--stroke)" }}>
-                <h3 className="text-sm font-bold flex items-center gap-2" style={{ color: "var(--txt)" }}>
-                  <MessageSquare className="w-4 h-4" style={{ color: "#06b6d4" }} /> My Notes
-                </h3>
-                <textarea
-                  placeholder="Jot down thoughts..."
-                  className="w-full p-3 rounded-lg text-sm resize-none"
-                  style={{
-                    background: "rgba(255,255,255,0.04)",
-                    border: "1px solid var(--stroke)",
-                    color: "var(--txt)",
-                    minHeight: 80,
-                  }}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* ── NAV FOOTER ── */}
-          <div
-            className="flex items-center justify-between px-6 py-4"
-            style={{ background: "rgba(0,0,0,0.1)", borderTop: "1px solid var(--stroke)" }}>
-            <button
-              disabled={!prevLesson}
-              onClick={() => prevLesson && goToLesson(prevLesson.id)}
-              className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold"
-              style={{
-                background: "rgba(255,255,255,0.06)",
-                border: "1px solid var(--stroke)",
-                color: "var(--txt2)",
-                opacity: prevLesson ? 1 : 0.35,
-              }}>
-              ← Previous
-            </button>
-            <span className="text-xs" style={{ color: "var(--txt3)", fontFamily: "var(--mono)" }}>
-              Lesson {lessonIdx + 1} of {totalLessonsCount}
-            </span>
-            <button
-              disabled={!nextLesson}
-              onClick={() => nextLesson && goToLesson(nextLesson.id)}
-              className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold"
-              style={{
-                background: "var(--grad-p)",
-                color: "white",
-                opacity: nextLesson ? 1 : 0.35,
-              }}>
-              Next →
-            </button>
-          </div>
-        </main>
+            display: "flex", alignItems: "center", gap: 8,
+            padding: "10px 20px", borderRadius: 12, fontSize: 13, fontWeight: 700,
+            opacity: isLast && allDone ? 0.5 : 1,
+            cursor: isLast && allDone ? "default" : "pointer",
+            background: isLast && !allDone ? "linear-gradient(135deg,#6366f1,#818cf8)" : undefined,
+          }}
+        >
+          {isLast
+            ? allDone
+              ? <><CheckCircle style={{ width: 14, height: 14, color: "#34d399" }} /> Section Complete</>
+              : <><span>Mark Done</span><CheckCircle style={{ width: 14, height: 14 }} /></>
+            : <><span>Next Card</span><ChevronRight style={{ width: 15, height: 15 }} /></>}
+        </button>
       </div>
     </div>
   );
 }
 
-// ─────────────────────────────────────────────────────────────
-// Module Section Component
-// ─────────────────────────────────────────────────────────────
-function ModuleSection({
-  module,
-  moduleIndex,
-  currentLessonId,
-  completedLessons,
-  onSelectLesson,
-  typeIcons,
-}: {
-  module: Module;
-  moduleIndex: number;
-  currentLessonId: string;
-  completedLessons: Set<string>;
-  onSelectLesson: (id: string) => void;
-  typeIcons: Record<string, string>;
-}) {
-  const [isOpen, setIsOpen] = useState(true);
-  const hasActive = module.lessons.some(l => l.id === currentLessonId);
+// ─── SpeakingSection ──────────────────────────────────────────────────────────
+
+function SpeakingSection() {
+  return (
+    <div className="glass" style={{
+      borderRadius: 20, padding: "40px 28px", textAlign: "center",
+      border: "1px dashed var(--gl-stroke)",
+    }}>
+      <div style={{
+        width: 52, height: 52, borderRadius: "50%",
+        background: "rgba(52,211,153,0.1)", border: "1px solid rgba(52,211,153,0.2)",
+        display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 14px",
+      }}>
+        <Mic style={{ width: 22, height: 22, color: "#34d399" }} />
+      </div>
+      <p style={{ fontSize: 16, fontWeight: 700, color: "var(--txt-2)", marginBottom: 6 }}>Speaking Cards Coming Soon</p>
+      <p style={{ fontSize: 13, color: "var(--txt-3)", maxWidth: 340, margin: "0 auto" }}>
+        Complete the listening section first, then practise speaking the same language.
+      </p>
+    </div>
+  );
+}
+
+// ─── Main ─────────────────────────────────────────────────────────────────────
+
+export default function LessonViewer() {
+  const params   = useParams();
+  const router   = useRouter();
+  const { user } = useUser();
+
+  const courseId = params?.id       as string;
+  const lessonId = params?.lessonId as string;
+
+  const [course,        setCourse]        = useState<any>(null);
+  const [lesson,        setLesson]        = useState<any>(null);
+  const [allLessons,    setAllLessons]    = useState<any[]>([]);
+  const [loading,       setLoading]       = useState(true);
+  const [sidebarOpen,   setSidebarOpen]   = useState(true);
+  const [activeSection, setActiveSection] = useState<"listening" | "speaking">("listening");
+  const [cardIndex,     setCardIndex]     = useState(0);
+  const [lessonCards,   setLessonCards]   = useState<any[]>([]);
+  const [cardsVisible,  setCardsVisible]  = useState(true);
+
+  // ── Progress state ────────────────────────────────────────────────────────
+  // progressMap: lesson-level completion from DB (populated on load)
+  const [progressMap, setProgressMap] = useState<LessonProgressMap>({});
+  // completedCards: card ids finished THIS session (immediate UI feedback)
+  const [completedCards, setCompletedCards] = useState<Set<string>>(new Set());
+  // savingRef: debounce — don't fire the API twice for the same card
+  const savingRef = useRef<Set<string>>(new Set());
+
+  // On lesson change: reset card index, cards list, completed cards for this lesson
+  useEffect(() => {
+    setCardIndex(0);
+    setLessonCards([]);
+    setCardsVisible(true);
+    setCompletedCards(new Set());
+  }, [lessonId]);
+
+  // Load course + lessons + existing lesson_progress
+  useEffect(() => {
+    if (!courseId || !user?.id) return;
+    setLoading(true);
+    fetch(`/api/courses/${courseId}?student_id=${user.id}`)
+      .then(r => r.json())
+      .then(data => {
+        if (!data.success) { router.replace("/dashboard/courses"); return; }
+        setCourse(data.course);
+        const flat = (data.course.modules ?? []).flatMap((m: any) =>
+          (m.lessons ?? []).map((l: any) => ({ ...l, moduleName: m.title, moduleId: m.id }))
+        );
+        setAllLessons(flat);
+        setLesson(flat.find((l: any) => String(l.id) === String(lessonId)) ?? null);
+        setActiveSection("listening");
+
+        // Seed progressMap from whatever the API already returns on the lesson objects
+        // (your /api/courses/[id] route likely includes lesson.completed already)
+        const map: LessonProgressMap = {};
+        flat.forEach((l: any) => {
+          if (l.completed) {
+            map[String(l.id)] = {
+              listening_done: true,
+              speaking_done:  true,
+              completed:      true,
+            };
+          }
+        });
+        setProgressMap(map);
+      })
+      .catch(() => router.replace("/dashboard/courses"))
+      .finally(() => setLoading(false));
+  }, [courseId, lessonId, user?.id, router]);
+
+  // ── Save progress to DB ───────────────────────────────────────────────────
+  const saveProgress = useCallback(async (opts: {
+    listeningDone: boolean;
+    speakingDone:  boolean;
+    listeningScore?: number;
+    speakingScore?:  number;
+  }) => {
+    if (!user?.id || !lessonId || !courseId) return;
+    try {
+      const res = await fetch("/api/progress", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          student_id:      user.id,
+          lesson_id:       lessonId,
+          course_id:       courseId,
+          listening_done:  opts.listeningDone,
+          speaking_done:   opts.speakingDone,
+          listening_score: opts.listeningScore ?? null,
+          speaking_score:  opts.speakingScore  ?? null,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        // Update local progressMap so sidebar updates immediately
+        setProgressMap(prev => ({
+          ...prev,
+          [String(lessonId)]: {
+            listening_done: opts.listeningDone,
+            speaking_done:  opts.speakingDone,
+            completed:      opts.listeningDone && opts.speakingDone,
+            listening_score: opts.listeningScore,
+            speaking_score:  opts.speakingScore,
+          },
+        }));
+        // Also update the lesson object in allLessons so module counts refresh
+        if (opts.listeningDone && opts.speakingDone) {
+          setAllLessons(prev =>
+            prev.map(l => String(l.id) === String(lessonId) ? { ...l, completed: true } : l)
+          );
+        }
+      }
+    } catch (err) {
+      console.error("[LessonViewer] saveProgress failed:", err);
+    }
+  }, [user?.id, lessonId, courseId]);
+
+  // Called from ListeningSection when student clicks "Next Card" or "Mark Done"
+  const handleCardComplete = useCallback((cardId: string, score?: number) => {
+    if (savingRef.current.has(cardId)) return; // already saved
+    savingRef.current.add(cardId);
+
+    setCompletedCards(prev => {
+      const next = new Set(prev);
+      next.add(cardId);
+      return next;
+    });
+
+    // After updating completedCards, check if all cards in this lesson are done
+    // We use lessonCards from the outer closure — it's stable within a lesson
+    setCompletedCards(prev => {
+      const next = new Set(prev);
+      next.add(cardId);
+
+      // Check if all lesson cards are done (including this one)
+      const allDone = lessonCards.length > 0 &&
+        lessonCards.every(c => next.has(String(c.id)));
+
+      if (allDone) {
+        saveProgress({ listeningDone: true, speakingDone: false });
+      } else {
+        // Still write last_lesson_id so Continue works even mid-lesson
+        saveProgress({ listeningDone: false, speakingDone: false });
+      }
+
+      return next;
+    });
+  }, [lessonCards, saveProgress]);
+
+  // ── Navigation ────────────────────────────────────────────────────────────
+
+  const currentIndex = allLessons.findIndex((l: any) => String(l.id) === String(lessonId));
+  const prevLesson   = currentIndex > 0                     ? allLessons[currentIndex - 1] : null;
+  const nextLesson   = currentIndex < allLessons.length - 1 ? allLessons[currentIndex + 1] : null;
+
+  const navigate = (l: any) => {
+    setLessonCards([]);
+    setCardIndex(0);
+    setCardsVisible(true);
+    router.push(`/dashboard/course/${courseId}/lesson/${l.id}`);
+  };
+
+  // ── Derived values ────────────────────────────────────────────────────────
+
+  const moduleGroups = (course?.modules ?? []).map((m: any) => ({
+    ...m,
+    lessons: allLessons.filter((l: any) => String(l.moduleId) === String(m.id)),
+  }));
+
+  // Count a lesson as done if DB says so OR we just completed it this session
+  const completedCount = allLessons.filter(
+    (l: any) => l.completed || !!progressMap[String(l.id)]?.completed
+  ).length;
+  const progress = allLessons.length
+    ? Math.round((completedCount / allLessons.length) * 100)
+    : 0;
+
+  // ── Render guards ─────────────────────────────────────────────────────────
+
+  if (loading) return (
+    <div className="min-h-screen flex items-center justify-center" style={{ background: "var(--bg-base)" }}>
+      <div className="w-8 h-8 rounded-full border-2 animate-spin"
+        style={{ borderColor: "var(--gl-stroke)", borderTopColor: "#6366f1" }} />
+    </div>
+  );
+
+  if (!lesson) return (
+    <div className="min-h-screen flex flex-col items-center justify-center gap-4" style={{ background: "var(--bg-base)" }}>
+      <p style={{ color: "var(--txt-3)", fontSize: 14 }}>Lesson not found</p>
+      <button className="btn-glass px-6 py-2 text-sm" onClick={() => router.push("/dashboard/courses")}>
+        Back to Courses
+      </button>
+    </div>
+  );
+
+  // ── UI ────────────────────────────────────────────────────────────────────
+
+  const currentLessonDone = !!progressMap[String(lessonId)]?.completed ||
+    allLessons.find(l => String(l.id) === String(lessonId))?.completed;
 
   return (
-    <div style={{ borderBottom: "1px solid var(--stroke)" }}>
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center gap-3 px-4 py-3"
-        style={{ background: hasActive ? "rgba(79,70,229,0.08)" : "transparent" }}>
-        <span
-          className="text-xs px-2 py-1 rounded"
-          style={{ background: "rgba(255,255,255,0.08)", color: "var(--txt-3)", fontFamily: "var(--mono)" }}>
-          M{moduleIndex + 1}
-        </span>
-        <span className="text-xs font-semibold flex-1 text-left" style={{ color: "var(--txt2)" }}>
-          {module.title}
-        </span>
-        <span
-          className="text-xs transition-transform"
-          style={{ color: "var(--txt-3)", transform: isOpen ? "rotate(90deg)" : "none" }}>
-          ▶
-        </span>
-      </button>
-      
-      {isOpen && (
-        <div>
-          {module.lessons.map(lesson => {
-            const isActive = lesson.id === currentLessonId;
-            const isDone = completedLessons.has(lesson.id);
-            return (
-              <button
-                key={lesson.id}
-                onClick={() => onSelectLesson(lesson.id)}
-                className="w-full flex items-center gap-3 px-4 py-2.5 pl-7"
-                style={{
-                  background: isActive ? "rgba(79,70,229,0.18)" : "transparent",
-                  borderLeft: isActive ? "3px solid var(--primary-lt)" : "3px solid transparent",
-                  borderTop: "1px solid rgba(255,255,255,0.04)",
+    <div style={{ display: "flex", height: "100vh", overflow: "hidden", background: "var(--bg-base)", position: "relative" }}>
+      <div className="glass-scene" style={{ position: "fixed", inset: 0, zIndex: 0, pointerEvents: "none" }}>
+        <div className="glass-blob glass-blob-1" /><div className="glass-blob glass-blob-2" />
+        <div className="glass-blob glass-blob-3" /><div className="glass-blob glass-blob-4" />
+        <div className="glass-blob glass-blob-5" />
+        <div className="glass-scene-noise" /><div className="glass-scene-grid" />
+      </div>
+
+      <div style={{ position: "relative", zIndex: 1, display: "flex", flex: 1, height: "100vh", overflow: "hidden" }}>
+
+        {/* ── SIDEBAR ── */}
+        <AnimatePresence initial={false}>
+          {sidebarOpen && (
+            <motion.aside
+              initial={{ width: 0, opacity: 0 }}
+              animate={{ width: 290, opacity: 1 }}
+              exit={{ width: 0, opacity: 0 }}
+              transition={{ duration: 0.22, ease: "easeInOut" }}
+              style={{
+                flexShrink: 0, height: "100vh", overflow: "hidden",
+                background: "var(--gl-fill)",
+                backdropFilter: "blur(60px) saturate(160%)",
+                WebkitBackdropFilter: "blur(60px) saturate(160%)",
+                borderRight: "1px solid var(--gl-stroke)",
+                display: "flex", flexDirection: "column",
+              }}
+            >
+              {/* Course header */}
+              <div style={{ padding: "16px 14px 12px", flexShrink: 0, borderBottom: "1px solid var(--gl-stroke)" }}>
+                <div style={{
+                  height: 110, borderRadius: 12, overflow: "hidden",
+                  background: "linear-gradient(135deg,#1e1b4b,#312e81)",
+                  marginBottom: 10, position: "relative",
+                  display: "flex", alignItems: "center", justifyContent: "center",
                 }}>
-                <span className="text-sm">{typeIcons[lesson.type]}</span>
-                <div className="flex-1 min-w-0 text-left">
-                  <p
-                    className="text-xs font-semibold truncate"
-                    style={{ color: isActive ? "var(--txt)" : "var(--txt2)" }}>
-                    {lesson.title}
-                  </p>
-                  <p className="text-[10px]" style={{ color: "var(--txt-3)", fontFamily: "var(--mono)" }}>
-                    {lesson.type.toUpperCase()} · {lesson.duration}
-                  </p>
+                  {course?.thumbnail_url
+                    ? <img src={course.thumbnail_url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                    : <span style={{ fontSize: 28 }}>🎧</span>}
+                  {/* Overall course progress bar */}
+                  <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: 3, background: "rgba(0,0,0,0.3)" }}>
+                    <div style={{
+                      height: "100%", width: `${progress}%`,
+                      background: progress === 100
+                        ? "linear-gradient(90deg,#34d399,#6ee7b7)"
+                        : "linear-gradient(90deg,#6366f1,#818cf8)",
+                      transition: "width 0.4s",
+                    }} />
+                  </div>
                 </div>
-                <div
-                  className="w-3.5 h-3.5 rounded-full flex items-center justify-center text-[9px]"
-                  style={{
-                    border: `1.5px solid ${isDone ? "#10b981" : "var(--stroke)"}`,
-                    background: isDone ? "rgba(16,185,129,0.2)" : "transparent",
-                    color: isDone ? "#10b981" : "transparent",
-                  }}>
-                  {isDone ? "✓" : ""}
-                </div>
+                <p style={{ fontSize: 12, fontWeight: 700, color: "var(--txt)", margin: "0 0 2px", lineHeight: 1.3 }}>{course?.title}</p>
+                <p style={{ fontSize: 10, color: "var(--txt-3)", margin: 0 }}>
+                  {completedCount} / {allLessons.length} lessons · {progress}%
+                </p>
+              </div>
+
+              {/* Module list */}
+              <div style={{ flex: 1, overflowY: "auto", padding: "8px 6px 20px" }}>
+                {moduleGroups.map((mod: any, mi: number) => (
+                  <ModuleGroup
+                    key={mod.id}
+                    mod={mod} mi={mi}
+                    lessonId={lessonId}
+                    cardIndex={cardIndex}
+                    lessonCards={lessonCards}
+                    cardsVisible={cardsVisible}
+                    defaultOpen={mod.lessons.some((l: any) => String(l.id) === String(lessonId))}
+                    navigate={navigate}
+                    setCardIndex={setCardIndex}
+                    onToggleCards={() => setCardsVisible(v => !v)}
+                    progressMap={progressMap}
+                    completedCards={completedCards}
+                  />
+                ))}
+              </div>
+            </motion.aside>
+          )}
+        </AnimatePresence>
+
+        {/* ── MAIN ── */}
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", minWidth: 0 }}>
+
+          {/* Topbar */}
+          <div style={{
+            height: 52, display: "flex", alignItems: "center", gap: 10,
+            padding: "0 20px", borderBottom: "1px solid var(--gl-stroke)",
+            background: "var(--gl-fill)", backdropFilter: "blur(60px)", WebkitBackdropFilter: "blur(60px)",
+            flexShrink: 0,
+          }}>
+            <button onClick={() => setSidebarOpen(o => !o)} className="btn-glass"
+              style={{
+                width: 32, height: 32, padding: 0, borderRadius: 8, flexShrink: 0,
+                display: "flex", alignItems: "center", justifyContent: "center",
+                color: sidebarOpen ? "#818cf8" : "var(--txt-3)",
+                background: sidebarOpen ? "rgba(99,102,241,0.12)" : undefined,
+              }}>
+              <BookOpen style={{ width: 14, height: 14 }} />
+            </button>
+            <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, overflow: "hidden", flex: 1 }}>
+              <span onClick={() => router.push("/dashboard/courses")}
+                style={{ color: "var(--txt-3)", cursor: "pointer", whiteSpace: "nowrap" }}>
+                {course?.title}
+              </span>
+              <span style={{ color: "var(--txt-3)", opacity: 0.4 }}>›</span>
+              <span style={{ color: "var(--txt-2)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{lesson.moduleName}</span>
+              <span style={{ color: "var(--txt-3)", opacity: 0.4 }}>›</span>
+              <span style={{ color: "var(--txt)", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{lesson.title}</span>
+              {lessonCards.length > 0 && (
+                <>
+                  <span style={{ color: "var(--txt-3)", opacity: 0.4 }}>›</span>
+                  <span style={{ color: "#818cf8", fontWeight: 600, whiteSpace: "nowrap" }}>Card {cardIndex + 1}/{lessonCards.length}</span>
+                </>
+              )}
+              {/* Done badge in breadcrumb */}
+              {currentLessonDone && (
+                <span style={{
+                  display: "flex", alignItems: "center", gap: 3,
+                  padding: "2px 8px", borderRadius: 99,
+                  background: "rgba(52,211,153,0.12)", border: "1px solid rgba(52,211,153,0.25)",
+                  fontSize: 10, fontWeight: 600, color: "#34d399", flexShrink: 0,
+                }}>
+                  <CheckCircle style={{ width: 9, height: 9 }} /> Done
+                </span>
+              )}
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+              {lesson.duration_minutes && (
+                <span style={{ fontSize: 11, color: "var(--txt-3)", display: "flex", alignItems: "center", gap: 3 }}>
+                  <Clock style={{ width: 11, height: 11 }} />{lesson.duration_minutes}m
+                </span>
+              )}
+              <button onClick={() => router.push("/dashboard/courses")} className="btn-glass"
+                style={{ width: 32, height: 32, padding: 0, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <X style={{ width: 14, height: 14, color: "var(--txt-3)" }} />
               </button>
-            );
-          })}
+            </div>
+          </div>
+
+          {/* Scrollable content */}
+          <div style={{ flex: 1, overflowY: "auto" }}>
+
+            {/* Lesson header */}
+            <div style={{ padding: "24px 40px 20px", borderBottom: "1px solid var(--gl-stroke)", background: "var(--gl-fill)" }}>
+              <div style={{ maxWidth: 860, margin: "0 auto" }}>
+                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 20 }}>
+                  <div>
+                    <div style={{ display: "flex", gap: 6, marginBottom: 8, flexWrap: "wrap" }}>
+                      <span style={{ padding: "3px 10px", borderRadius: 99, fontSize: 11, fontWeight: 700, background: "rgba(99,102,241,0.12)", border: "1px solid rgba(99,102,241,0.2)", color: "#818cf8" }}>🎧 Listening</span>
+                      <span style={{ padding: "3px 10px", borderRadius: 99, fontSize: 11, background: "var(--gl-fill-md)", border: "1px solid var(--gl-stroke)", color: "var(--txt-3)" }}>{lesson.moduleName}</span>
+                      {currentLessonDone && (
+                        <span style={{ padding: "3px 10px", borderRadius: 99, fontSize: 11, fontWeight: 700, background: "rgba(52,211,153,0.12)", border: "1px solid rgba(52,211,153,0.25)", color: "#34d399" }}>
+                          ✓ Completed
+                        </span>
+                      )}
+                    </div>
+                    <h1 style={{ fontSize: 22, fontWeight: 800, color: "var(--txt)", margin: "0 0 6px", letterSpacing: "-0.02em" }}>{lesson.title}</h1>
+                    {lesson.description && <p style={{ fontSize: 13, color: "var(--txt-3)", lineHeight: 1.6, margin: 0, maxWidth: 560 }}>{lesson.description}</p>}
+                  </div>
+                  <div style={{ flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 5 }}>
+                    <span style={{ fontSize: 10, color: "var(--txt-3)" }}>Lesson {currentIndex + 1} / {allLessons.length}</span>
+                    <div style={{ display: "flex", gap: 3 }}>
+                      {allLessons.slice(0, 14).map((l, i) => {
+                        const lDone = l.completed || !!progressMap[String(l.id)]?.completed;
+                        return (
+                          <div key={i} style={{
+                            width: i === currentIndex ? 16 : 5, height: 4, borderRadius: 99,
+                            background: lDone ? "#34d399" : i === currentIndex ? "#6366f1" : "var(--gl-stroke)",
+                            transition: "all 0.3s",
+                          }} />
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Section tabs + content */}
+            <div style={{ padding: "24px 40px 60px", maxWidth: 860, margin: "0 auto", width: "100%", boxSizing: "border-box" }}>
+              <div className="glass" style={{ display: "inline-flex", gap: 4, marginBottom: 24, borderRadius: 12, padding: 4 }}>
+                {(["listening", "speaking"] as const).map(sec => (
+                  <button key={sec} onClick={() => setActiveSection(sec)}
+                    style={{
+                      padding: "8px 20px", borderRadius: 9,
+                      border: activeSection === sec ? "1px solid var(--gl-stroke)" : "1px solid transparent",
+                      cursor: "pointer", fontSize: 13, fontWeight: 700,
+                      display: "flex", alignItems: "center", gap: 6,
+                      background: activeSection === sec
+                        ? sec === "listening" ? "rgba(99,102,241,0.18)" : "rgba(52,211,153,0.14)"
+                        : "transparent",
+                      color: activeSection === sec
+                        ? sec === "listening" ? "#818cf8" : "#34d399"
+                        : "var(--txt-3)",
+                      transition: "all 0.2s",
+                    }}>
+                    {sec === "listening" ? "🎧" : "🎤"}
+                    {sec.charAt(0).toUpperCase() + sec.slice(1)}
+                  </button>
+                ))}
+              </div>
+
+              <AnimatePresence mode="wait">
+                <motion.div key={activeSection}
+                  initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.18 }}>
+                  {activeSection === "listening"
+                    ? <ListeningSection
+                        lessonId={lessonId}
+                        courseId={courseId}
+                        cardIndex={cardIndex}
+                        setCardIndex={setCardIndex}
+                        onCardsLoaded={setLessonCards}
+                        onCardComplete={handleCardComplete}
+                        completedCards={completedCards}
+                      />
+                    : <SpeakingSection />}
+                </motion.div>
+              </AnimatePresence>
+
+              {/* Prev / Next lesson nav */}
+              <div style={{ display: "flex", justifyContent: "space-between", marginTop: 48, paddingTop: 24, borderTop: "1px solid var(--gl-stroke)", gap: 12 }}>
+                <button onClick={() => prevLesson && navigate(prevLesson)} disabled={!prevLesson}
+                  className="btn-glass"
+                  style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 18px", borderRadius: 12, fontSize: 13, fontWeight: 600, opacity: prevLesson ? 1 : 0.4, cursor: prevLesson ? "pointer" : "not-allowed", maxWidth: "45%" }}>
+                  <ChevronLeft style={{ width: 15, height: 15, flexShrink: 0 }} />
+                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{prevLesson ? prevLesson.title : "No previous"}</span>
+                </button>
+                <button onClick={() => nextLesson && navigate(nextLesson)} disabled={!nextLesson}
+                  className="btn-primary"
+                  style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 22px", borderRadius: 12, fontSize: 13, fontWeight: 700, opacity: nextLesson ? 1 : 0.4, cursor: nextLesson ? "pointer" : "not-allowed", maxWidth: "45%" }}>
+                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{nextLesson ? nextLesson.title : "🎉 Course Complete!"}</span>
+                  {nextLesson && <ChevronRight style={{ width: 15, height: 15, flexShrink: 0 }} />}
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
-      )}
+      </div>
     </div>
   );
 }
