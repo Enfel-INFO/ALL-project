@@ -1,7 +1,6 @@
 // src/app/api/courses/[id]/modules/route.ts
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
-import { RowDataPacket, ResultSetHeader } from 'mysql2';
 
 export async function GET(
   _: NextRequest,
@@ -10,7 +9,7 @@ export async function GET(
   const { id } = await params;
   
   try {
-    const rows = await query<RowDataPacket[]>(
+    const rows: any[] = await query(
       'SELECT * FROM modules WHERE course_id = ? ORDER BY position ASC', 
       [id]
     );
@@ -45,8 +44,7 @@ export async function POST(
       );
     }
 
-    // No UUID generation needed - database will auto-increment
-    const result = await query<ResultSetHeader>(
+    const result: any = await query(
       `INSERT INTO modules (course_id, title, description, position, listening_stages, speaking_stages)
        VALUES (?, ?, ?, ?, ?, ?)`,
       [
@@ -59,7 +57,6 @@ export async function POST(
       ]
     );
 
-    // Get the auto-generated ID
     const newId = result.insertId;
     
     return NextResponse.json({ success: true, id: newId });

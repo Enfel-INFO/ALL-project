@@ -1,6 +1,6 @@
 "use client";
 // src/app/dashboard/course/[id]/page.tsx
-// - Not enrolled         → /dashboard/courses  (enroll from there)
+// - Not enrolled          → /dashboard/courses  (enroll from there)
 // - Enrolled, no progress → /dashboard/course/[id]/info  (first visit — show info page)
 // - Enrolled + progress   → /dashboard/course/[id]/lesson/[lastLessonId]  (continue)
 
@@ -23,10 +23,13 @@ export default function CoursePage() {
         if (!data.success) { router.replace("/dashboard/courses"); return; }
 
         const isEnrolled   = data.course?.is_enrolled;
-        const lastLessonId = data.courseProgress?.last_lesson_id;
+        // last_lesson_id can live on courseProgress OR directly on the course object
+        const lastLessonId =
+          data.courseProgress?.last_lesson_id ??
+          data.course?.last_lesson_id ??
+          null;
 
         if (!isEnrolled) {
-          // Not enrolled — send back to courses to enroll first
           router.replace("/dashboard/courses");
           return;
         }

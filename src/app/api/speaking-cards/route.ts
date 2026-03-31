@@ -1,14 +1,13 @@
 // src/app/api/speaking-cards/route.ts
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
-import { RowDataPacket, ResultSetHeader } from 'mysql2';
 
-function parseRow(r: RowDataPacket) {
+function parseRow(r: any) {
   return {
     ...r,
-    hints:         r.hints         ? JSON.parse(r.hints as string)         : [],
-    target_words:  r.target_words  ? JSON.parse(r.target_words as string)  : [],
-    partner_lines: r.partner_lines ? JSON.parse(r.partner_lines as string) : [],
+    hints:         r.hints         ? JSON.parse(r.hints)         : [],
+    target_words:  r.target_words  ? JSON.parse(r.target_words)  : [],
+    partner_lines: r.partner_lines ? JSON.parse(r.partner_lines) : [],
   };
 }
 
@@ -25,7 +24,7 @@ export async function GET(req: NextRequest) {
   if (teacherId) { sql += ' AND teacher_id = ?'; params.push(teacherId); }
   sql += ' ORDER BY position ASC, created_at ASC';
 
-  const rows = await query<RowDataPacket[]>(sql, params);
+  const rows: any[] = await query(sql, params);
   return NextResponse.json({ success: true, cards: rows.map(parseRow) });
 }
 
@@ -39,7 +38,7 @@ export async function POST(req: NextRequest) {
     scenario, partner_lines,
   } = body;
 
-  const result = await query<ResultSetHeader>(
+  const result: any = await query(
     `INSERT INTO speaking_cards
       (lesson_id, course_id, module_id, teacher_id,
        card_type, card_stage, title, description, position,
@@ -53,8 +52,8 @@ export async function POST(req: NextRequest) {
       linked_listening_card_id ?? null,
       prompt, hints ? JSON.stringify(hints) : null, example_answer ?? null,
       target_words ? JSON.stringify(target_words) : null,
-      eval_accuracy !== false, eval_fluency !== false,
-      eval_vocabulary !== false, eval_clarity !== false,
+      eval_accuracy !== false ? 1 : 0, eval_fluency !== false ? 1 : 0,
+      eval_vocabulary !== false ? 1 : 0, eval_clarity !== false ? 1 : 0,
       scenario ?? null,
       partner_lines ? JSON.stringify(partner_lines) : null,
     ]

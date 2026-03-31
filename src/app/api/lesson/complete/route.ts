@@ -1,4 +1,4 @@
-// src/app/api/lessons/complete/route.ts
+// src/app/api/lesson/complete/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/db";
 
@@ -8,12 +8,22 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, message: "Missing fields" }, { status: 400 });
 
   try {
-    await query(
-      `INSERT INTO lesson_completions (user_id, lesson_id, score)
-       VALUES (?, ?, ?)
-       ON DUPLICATE KEY UPDATE completed_at = NOW(), score = VALUES(score)`,
-      [userId, lessonId, score ?? null]
+    const existing: any[] = await query(
+      'SELECT user_id FROM lesson_completions WHERE user_id = ? AND lesson_id = ?',
+      [userId, lessonId]
     );
+
+    if (existing.length > 0) {
+      await query(
+        "UPDATE lesson_completions SET completed_at = datetime('now'), score = ? WHERE user_id = ? AND lesson_id = ?",
+        [score ?? null, userId, lessonId]
+      );
+    } else {
+      await query(
+        'INSERT INTO lesson_completions (user_id, lesson_id, score) VALUES (?, ?, ?)',
+        [userId, lessonId, score ?? null]
+      );
+    }
     return NextResponse.json({ success: true });
   } catch (err) {
     console.error(err);

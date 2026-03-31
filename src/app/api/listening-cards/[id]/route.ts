@@ -1,14 +1,9 @@
 // src/app/api/listening-cards/[id]/route.ts
-// GET    /api/listening-cards/:id  — fetch one
-// PATCH  /api/listening-cards/:id  — update
-// DELETE /api/listening-cards/:id  — delete
-
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
-import { RowDataPacket } from 'mysql2';
 
 export async function GET(_: NextRequest, { params }: { params: { id: string } }) {
-  const rows = await query<RowDataPacket[]>('SELECT * FROM listening_cards WHERE id = ?', [params.id]);
+  const rows: any[] = await query('SELECT * FROM listening_cards WHERE id = ?', [params.id]);
   if (!rows.length) return NextResponse.json({ success: false, message: 'Not found' }, { status: 404 });
   const r = rows[0];
   return NextResponse.json({

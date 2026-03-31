@@ -1,21 +1,25 @@
 // src/components/dashboard/DashboardLayout.tsx
+// UPDATED:
+//   - Sidebar is always fixed — never scrolls with page
+//   - Toggle button always shows ☰
+//   - Smooth transition: single DOM tree, labels collapse with max-width (no layout shift)
+//   - Collapsed state: same Lucide icons, perfectly centered (avatar stays 40px)
+//   - SIDEBAR_THIN (76px) sized to fit 40px avatar + small padding
+
 "use client";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import {
   LayoutDashboard,
   BookOpen,
-  Trophy,
   Settings,
   Bell,
-  Menu,
   LogOut,
   Sparkles,
-  ChevronRight,
   Zap,
-  X,
+  BarChart2,
 } from "lucide-react";
 import { GlassScene } from "../glass/GlassScene";
 import { MagneticCursor } from "../effects/MagneticCursor";
@@ -26,31 +30,22 @@ import { UserRole } from "../../types/dashboard";
 import { ThemeToggle } from "../ui/ThemeToggle";
 
 const NAV_ITEMS = [
-  { icon: LayoutDashboard, label: "Dashboard", path: "/dashboard" },
-  { icon: BookOpen, label: "Courses", path: "/dashboard/courses" },
-  { icon: Trophy, label: "Progress", path: "/dashboard/progress" },
-  { icon: Settings, label: "Settings", path: "/dashboard/settings" },
+  { icon: LayoutDashboard, label: "Dashboard",  path: "/dashboard" },
+  { icon: BookOpen,        label: "Courses",    path: "/dashboard/courses" },
+  { icon: BarChart2,       label: "Progress",   path: "/dashboard/progress" },
+  { icon: Settings,        label: "Settings",   path: "/dashboard/settings" },
 ];
 
-export default function DashboardLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [isDesktop, setIsDesktop] = useState(true);
+const SIDEBAR_FULL = 260;
+const SIDEBAR_THIN = 76;
+
+export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const pathname = usePathname();
-  const router = useRouter();
+  const router   = useRouter();
   const { user, setUser, loading } = useUser();
 
   const isLessonPage = pathname?.includes("/lesson/");
-
-  useEffect(() => {
-    const check = () => setIsDesktop(window.innerWidth >= 1024);
-    check();
-    window.addEventListener("resize", check);
-    return () => window.removeEventListener("resize", check);
-  }, []);
 
   useEffect(() => {
     if (!loading && !user) router.push("/login");
@@ -67,7 +62,6 @@ export default function DashboardLayout({
 
   if (!user) return null;
 
-  // Lesson page: no chrome
   if (isLessonPage) {
     return (
       <>
@@ -100,187 +94,219 @@ export default function DashboardLayout({
       <MagneticCursor />
       <ScrollProgress />
 
-      <div className="min-h-screen flex flex-col">
+      <header
+        style={{
+          position: "fixed", top: 0, left: 0, right: 0, zIndex: 50,
+          height: 64,
+          background: "var(--gl-fill)",
+          backdropFilter: "blur(60px) saturate(160%)",
+          WebkitBackdropFilter: "blur(60px) saturate(160%)",
+          borderBottom: "1px solid var(--gl-stroke)",
+          display: "flex", alignItems: "center", justifyContent: "space-between",
+          paddingLeft: 16, paddingRight: 24,
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <button
+            onClick={() => setSidebarOpen(!sidebarOpen)}
+            style={{
+              width: 40, height: 40, borderRadius: 10,
+              display: "flex", alignItems: "center", justifyContent: "center",
+              background: "var(--gl-fill-md)", border: "1px solid var(--gl-stroke)",
+              cursor: "pointer", fontSize: 20, lineHeight: 1,
+            }}
+            title={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+          >
+            ☰
+          </button>
+          <Link href="/dashboard" style={{ fontSize: 20, fontWeight: 900, display: "flex", alignItems: "center", gap: 2, textDecoration: "none" }}>
+            <span className="text-grad-primary">Engi</span>
+            <span style={{ color: "var(--txt)" }}>Dev</span>
+          </Link>
+        </div>
 
-        {/* ── TOP NAVBAR ── */}
-        <header
-          className="h-16 flex items-center justify-between px-4 lg:px-6 flex-shrink-0"
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <ThemeToggle />
+          <button className="relative" style={{
+            width: 40, height: 40, borderRadius: 10,
+            display: "flex", alignItems: "center", justifyContent: "center",
+            background: "var(--gl-fill-md)", border: "1px solid var(--gl-stroke)",
+            cursor: "pointer",
+          }}>
+            <Bell style={{ width: 20, height: 20, color: "var(--txt)" }} />
+            <span style={{ position: "absolute", top: 8, right: 8, width: 8, height: 8, borderRadius: "50%", background: "#f43f5e" }} />
+          </button>
+          <div className="hidden sm:flex items-center gap-3" style={{ borderLeft: "1px solid var(--gl-stroke)", paddingLeft: 12 }}>
+            <div className="hidden md:block" style={{ textAlign: "right" }}>
+              <p style={{ fontSize: 12, color: "var(--txt-3)", margin: 0 }}>Level {user.level}</p>
+              <p style={{ fontSize: 14, fontWeight: 700, color: "var(--txt)", margin: 0 }}>{user.name}</p>
+            </div>
+            <img src={user.avatar} alt="Avatar" style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "cover", border: "2px solid rgba(79,70,229,0.4)" }} />
+          </div>
+        </div>
+      </header>
+
+      <aside
+        style={{
+          position: "fixed",
+          top: 64,
+          left: 0,
+          width: sidebarOpen ? SIDEBAR_FULL : SIDEBAR_THIN,
+          height: "calc(100vh - 64px)",
+          zIndex: 40,
+          background: "var(--gl-fill)",
+          backdropFilter: "blur(60px) saturate(160%)",
+          WebkitBackdropFilter: "blur(60px) saturate(160%)",
+          borderRight: "1px solid var(--gl-stroke)",
+          display: "flex",
+          flexDirection: "column",
+          overflow: "hidden",
+          transition: "width 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
+        }}
+      >
+        {/* User section */}
+        <div
           style={{
-            position: "sticky",
-            top: 0,
-            zIndex: 50,
-            /* ✅ var(--gl-fill): dark=rgba(255,255,255,0.06) · light=rgba(255,255,255,0.38) */
-            background: "var(--gl-fill)",
-            backdropFilter: "blur(60px) saturate(160%)",
-            WebkitBackdropFilter: "blur(60px) saturate(160%)",
-            borderBottom: "1px solid var(--gl-stroke)",
+            margin: sidebarOpen ? 12 : 8,
+            padding: sidebarOpen ? 12 : 10,
+            borderRadius: 12,
+            display: "flex",
+            alignItems: "center",
+            gap: sidebarOpen ? 12 : 0,
+            background: "var(--gl-fill-md)",
+            border: "1px solid var(--gl-stroke)",
+            flexShrink: 0,
+            justifyContent: sidebarOpen ? "flex-start" : "center",
+            overflow: "hidden",
+            transition: "margin 0.3s cubic-bezier(0.4,0,0.2,1), padding 0.3s cubic-bezier(0.4,0,0.2,1), gap 0.3s cubic-bezier(0.4,0,0.2,1), justify-content 0.3s",
           }}
         >
-          {/* Left */}
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setSidebarOpen(!sidebarOpen)}
-              className="lg:hidden w-10 h-10 rounded-xl flex items-center justify-center btn-glass"
-            >
-              {sidebarOpen
-                ? <X    className="w-5 h-5" style={{ color: "var(--txt)" }} />
-                : <Menu className="w-5 h-5" style={{ color: "var(--txt)" }} />}
-            </button>
-
-            <Link href="/dashboard" className="text-xl font-black flex items-center gap-0.5">
-              <span className="text-grad-primary">Engi</span>
-              <span style={{ color: "var(--txt)" }}>Dev</span>
-            </Link>
-          </div>
-
-          {/* Right */}
-          <div className="flex items-center gap-3">
-            <ThemeToggle />
-
-            <button
-              className="btn-glass relative w-10 h-10 rounded-xl flex items-center justify-center"
-            >
-              <Bell className="w-5 h-5" style={{ color: "var(--txt)" }} />
-              <span
-                className="absolute top-2 right-2 w-2 h-2 rounded-full"
-                style={{ background: "#f43f5e" }}
-              />
-            </button>
-
-            <div
-              className="hidden sm:flex items-center gap-3 pl-3"
-              style={{ borderLeft: "1px solid var(--gl-stroke)" }}
-            >
-              <div className="text-right hidden md:block">
-                <p className="text-xs" style={{ color: "var(--txt-3)" }}>
-                  Level {user.level}
-                </p>
-                <p className="text-sm font-bold" style={{ color: "var(--txt)" }}>
-                  {user.name}
-                </p>
-              </div>
-              <img
-                src={user.avatar}
-                alt="Avatar"
-                className="w-10 h-10 rounded-full object-cover"
-                style={{ border: "2px solid rgba(79,70,229,0.4)" }}
-              />
-            </div>
-          </div>
-        </header>
-
-        {/* ── BODY ── */}
-        <div className="flex-1 flex overflow-hidden relative">
-
-          {/* Mobile overlay */}
-          <AnimatePresence>
-            {sidebarOpen && !isDesktop && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="fixed inset-0 z-30 lg:hidden"
-                style={{ background: "rgba(0,0,0,0.5)", backdropFilter: "blur(4px)" }}
-                onClick={() => setSidebarOpen(false)}
-              />
-            )}
-          </AnimatePresence>
-
-          {/* ── SIDEBAR ── */}
-          <aside
-            className="flex flex-col flex-shrink-0 fixed lg:static inset-y-0 left-0 z-40 transition-transform duration-300"
+          <img
+            src={user.avatar}
+            alt=""
             style={{
-              width: 280,
-              top: 0,
-              transform: isDesktop
-                ? "translateX(0)"
-                : sidebarOpen ? "translateX(0)" : "translateX(-100%)",
-              /* ✅ var(--gl-fill): dark=rgba(255,255,255,0.06) · light=rgba(255,255,255,0.38) */
-              background: "var(--gl-fill)",
-              backdropFilter: "blur(60px) saturate(160%)",
-              WebkitBackdropFilter: "blur(60px) saturate(160%)",
-              borderRight: "1px solid var(--gl-stroke)",
+              width: 40,
+              height: 40,
+              borderRadius: "50%",
+              objectFit: "cover",
+              border: "2px solid rgba(79,70,229,0.4)",
+              flexShrink: 0,
+            }}
+          />
+          <div
+            style={{
+              maxWidth: sidebarOpen ? 160 : 0,
+              opacity: sidebarOpen ? 1 : 0,
+              whiteSpace: "nowrap",
+              overflow: "hidden",
+              transition: "max-width 0.3s cubic-bezier(0.4,0,0.2,1), opacity 0.15s ease",
             }}
           >
-            {/* User card */}
-            <div
-              className="m-4 p-4 rounded-xl flex items-center gap-3"
-              style={{
-                background: "var(--gl-fill-md)",
-                border: "1px solid var(--gl-stroke)",
-              }}
-            >
-              <img
-                src={user.avatar}
-                alt=""
-                className="w-11 h-11 rounded-full object-cover"
-                style={{ border: "2px solid rgba(79,70,229,0.4)" }}
-              />
-              <div className="flex-1 min-w-0">
-                <p className="font-bold text-sm truncate" style={{ color: "var(--txt)" }}>
-                  {user.name}
-                </p>
-                <div className="flex items-center gap-1.5 mt-0.5">
-                  <Zap className="w-3.5 h-3.5" style={{ color: "#fbbf24" }} />
-                  <span className="text-xs" style={{ color: "var(--txt-3)" }}>
-                    {user.streak} day streak
-                  </span>
-                </div>
-              </div>
+            <p style={{ fontWeight: 700, fontSize: 14, color: "var(--txt)", margin: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
+              {user.name}
+            </p>
+            <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 2 }}>
+              <Zap style={{ width: 14, height: 14, color: "#fbbf24", flexShrink: 0 }} />
+              <span style={{ fontSize: 12, color: "var(--txt-3)" }}>{user.streak} day streak</span>
             </div>
+          </div>
+        </div>
 
-            {/* Nav */}
-            <nav className="flex-1 overflow-y-auto px-3 space-y-1">
-              {navItems.map(({ icon: Icon, label, path }) => {
-                const active =
-                  pathname === path ||
-                  (path !== "/dashboard" && pathname.startsWith(path));
-                return (
-                  <Link key={label} href={path} onClick={() => setSidebarOpen(false)}>
-                    <motion.div
-                      whileHover={{ x: 4 }}
-                      className="flex items-center gap-3 px-4 py-3 rounded-xl cursor-pointer"
+        {/* Nav items */}
+        <nav style={{ flex: 1, overflowY: "auto", overflowX: "hidden", padding: "0 12px" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            {navItems.map(({ icon: Icon, label, path }) => {
+              const active = pathname === path || (path !== "/dashboard" && pathname.startsWith(path));
+              return (
+                <Link key={label} href={path} style={{ textDecoration: "none" }}>
+                  <motion.div
+                    whileHover={{ x: sidebarOpen ? 4 : 0, scale: sidebarOpen ? 1 : 1.05 }}
+                    whileTap={{ scale: 0.95 }}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: sidebarOpen ? 12 : 0,
+                      padding: sidebarOpen ? "12px 16px" : "12px 18px",
+                      borderRadius: 12,
+                      cursor: "pointer",
+                      background: active ? "rgba(79,70,229,0.15)" : "transparent",
+                      border: active ? "1px solid rgba(79,70,229,0.25)" : "1px solid transparent",
+                      color: active ? "#818cf8" : "var(--txt-2)",
+                      justifyContent: sidebarOpen ? "flex-start" : "center",
+                      transition: "background 0.15s, border 0.15s, gap 0.3s cubic-bezier(0.4,0,0.2,1), padding 0.3s cubic-bezier(0.4,0,0.2,1), justify-content 0.3s",
+                    }}
+                  >
+                    <Icon style={{ width: 20, height: 20, flexShrink: 0 }} />
+                    <span
                       style={{
-                        background: active ? "rgba(79,70,229,0.15)" : "transparent",
-                        border: active
-                          ? "1px solid rgba(79,70,229,0.25)"
-                          : "1px solid transparent",
-                        color: active ? "#818cf8" : "var(--txt-2)",
-                        transition: "all 0.15s",
+                        fontSize: 14, fontWeight: 600,
+                        maxWidth: sidebarOpen ? 180 : 0,
+                        opacity: sidebarOpen ? 1 : 0,
+                        whiteSpace: "nowrap", overflow: "hidden",
+                        transition: "max-width 0.3s cubic-bezier(0.4,0,0.2,1), opacity 0.15s ease",
+                        pointerEvents: sidebarOpen ? "auto" : "none",
                       }}
                     >
-                      <Icon className="w-5 h-5 flex-shrink-0" />
-                      <span className="text-sm font-semibold">{label}</span>
-                      {active && (
-                        <ChevronRight className="w-4 h-4 ml-auto flex-shrink-0" />
-                      )}
-                    </motion.div>
-                  </Link>
-                );
-              })}
-            </nav>
+                      {label}
+                    </span>
+                  </motion.div>
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
 
-            {/* Logout */}
-            <div className="p-3">
-              <button
-                onClick={handleLogout}
-                className="w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-colors"
-                style={{ color: "var(--txt-2)" }}
-                onMouseEnter={e => (e.currentTarget.style.background = "var(--gl-fill-md)")}
-                onMouseLeave={e => (e.currentTarget.style.background = "transparent")}
-              >
-                <LogOut className="w-5 h-5 flex-shrink-0" />
-                <span className="text-sm font-semibold">Sign Out</span>
-              </button>
-            </div>
-          </aside>
-
-          {/* ── MAIN ── */}
-          <main className="flex-1 overflow-y-auto min-w-0">
-            <div className="p-6 lg:p-8 max-w-7xl">{children}</div>
-          </main>
+        {/* Logout */}
+        <div style={{ padding: 12, flexShrink: 0 }}>
+          <button
+            onClick={handleLogout}
+            title="Sign Out"
+            style={{
+              width: "100%",
+              display: "flex",
+              alignItems: "center",
+              gap: sidebarOpen ? 12 : 0,
+              padding: sidebarOpen ? "12px 16px" : "12px 18px",
+              borderRadius: 12,
+              cursor: "pointer",
+              color: "var(--txt-2)",
+              background: "transparent",
+              border: "none",
+              justifyContent: sidebarOpen ? "flex-start" : "center",
+              transition: "background 0.15s, gap 0.3s cubic-bezier(0.4,0,0.2,1), padding 0.3s cubic-bezier(0.4,0,0.2,1), justify-content 0.3s",
+            }}
+            onMouseEnter={e => (e.currentTarget.style.background = "var(--gl-fill-md)")}
+            onMouseLeave={e => (e.currentTarget.style.background = "transparent")}
+          >
+            <LogOut style={{ width: 20, height: 20, flexShrink: 0 }} />
+            <span
+              style={{
+                fontSize: 14, fontWeight: 600,
+                maxWidth: sidebarOpen ? 180 : 0,
+                opacity: sidebarOpen ? 1 : 0,
+                whiteSpace: "nowrap", overflow: "hidden",
+                transition: "max-width 0.3s cubic-bezier(0.4,0,0.2,1), opacity 0.15s ease",
+                pointerEvents: sidebarOpen ? "auto" : "none",
+              }}
+            >
+              Sign Out
+            </span>
+          </button>
         </div>
-      </div>
+      </aside>
+
+      <main
+        style={{
+          marginTop: 64,
+          marginLeft: sidebarOpen ? SIDEBAR_FULL : SIDEBAR_THIN,
+          minHeight: "calc(100vh - 64px)",
+          transition: "margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
+        }}
+      >
+        <div style={{ padding: "24px 32px", maxWidth: 1280, margin: "0 auto" }}>
+          {children}
+        </div>
+      </main>
 
       <AIChatbot />
     </>

@@ -1,10 +1,6 @@
 // src/app/api/listening-cards/route.ts
-// GET  /api/listening-cards?course_id=c1&module_id=m1  — list cards
-// POST /api/listening-cards                             — create card
-
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
-import { RowDataPacket, ResultSetHeader } from 'mysql2';
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
@@ -20,8 +16,7 @@ export async function GET(req: NextRequest) {
   sql += ' ORDER BY created_at DESC';
 
   try {
-    const rows = await query<RowDataPacket[]>(sql, params);
-    // Parse JSON columns
+    const rows: any[] = await query(sql, params);
     const cards = rows.map(r => ({
       ...r,
       word_bank:       r.word_bank      ? JSON.parse(r.word_bank)       : undefined,
@@ -50,7 +45,7 @@ export async function POST(req: NextRequest) {
       speakers, layers, questions, note_template, pre_teach_words,
     } = body;
 
-    const result = await query<ResultSetHeader>(
+    const result: any = await query(
       `INSERT INTO listening_cards
         (lesson_id, course_id, module_id, teacher_id,
          card_type, card_stage, title, description,
