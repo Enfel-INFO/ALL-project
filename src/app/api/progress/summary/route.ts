@@ -57,7 +57,7 @@ export async function GET(req: NextRequest) {
     const recentRows: any[] = await query(
       `SELECT DATE(updated_at) AS day, COUNT(*) AS cnt
        FROM lesson_progress
-       WHERE student_id = ? AND updated_at >= datetime('now', '-7 days')
+       WHERE student_id = ? AND updated_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)
        GROUP BY DATE(updated_at)
        ORDER BY day ASC`,
       [studentId]

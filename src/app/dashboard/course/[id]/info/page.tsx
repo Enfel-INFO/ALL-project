@@ -574,13 +574,13 @@ export default function CourseInfoPage() {
                 },
                 { icon: BookOpen, text: `${totalLessons} lessons` },
                 { icon: BarChart2, text: `${totalModules} modules` },
-                course?.enrollment_count > 0 && {
+                (course?.enrollment_count ?? 0) > 0 && {
                   icon: Users,
-                  text: `${course.enrollment_count.toLocaleString()} students`,
+                  text: `${(course.enrollment_count ?? 0).toLocaleString()} students`,
                 },
-                course?.rating > 0 && {
+                (course?.rating ?? 0) > 0 && {
                   icon: Star,
-                  text: course.rating.toFixed(1),
+                  text: (course.rating ?? 0).toFixed(1),
                   color: "#fbbf24",
                 },
               ]

@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
 
     if (existing.length > 0) {
       await query(
-        "UPDATE lesson_completions SET completed_at = datetime('now'), score = ? WHERE user_id = ? AND lesson_id = ?",
+        "UPDATE lesson_completions SET completed_at = NOW(), score = ? WHERE user_id = ? AND lesson_id = ?",
         [score ?? null, userId, lessonId]
       );
     } else {

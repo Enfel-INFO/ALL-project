@@ -2,8 +2,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 
-export async function GET(_: NextRequest, { params }: { params: { id: string } }) {
-  const rows: any[] = await query('SELECT * FROM listening_cards WHERE id = ?', [params.id]);
+export async function GET(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const rows: any[] = await query('SELECT * FROM listening_cards WHERE id = ?', [id]);
   if (!rows.length) return NextResponse.json({ success: false, message: 'Not found' }, { status: 404 });
   const r = rows[0];
   return NextResponse.json({
@@ -21,7 +22,8 @@ export async function GET(_: NextRequest, { params }: { params: { id: string } }
   });
 }
 
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   const body = await req.json();
   const jsonFields = ['word_bank','options','speakers','layers','questions','note_template','pre_teach_words'];
   const sets: string[] = [];
@@ -30,12 +32,13 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     sets.push(`${key} = ?`);
     vals.push(jsonFields.includes(key) && val ? JSON.stringify(val) : val);
   }
-  vals.push(params.id);
+  vals.push(id);
   await query(`UPDATE listening_cards SET ${sets.join(', ')} WHERE id = ?`, vals);
   return NextResponse.json({ success: true });
 }
 
-export async function DELETE(_: NextRequest, { params }: { params: { id: string } }) {
-  await query('DELETE FROM listening_cards WHERE id = ?', [params.id]);
+export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  await query('DELETE FROM listening_cards WHERE id = ?', [id]);
   return NextResponse.json({ success: true });
 }

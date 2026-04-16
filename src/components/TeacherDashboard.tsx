@@ -72,7 +72,7 @@ function CourseRow({ course, onPublish, onArchive, onDelete }: {
         </div>
         <p className="text-xs truncate" style={{ color: 'var(--txt-3)' }}>{course.description}</p>
         <div className="flex items-center gap-4 mt-1.5 text-xs" style={{ color: 'var(--txt-3)' }}>
-          <span className="flex items-center gap-1"><Users className="w-3 h-3" /> {course.enrollment_count}</span>
+          <span className="flex items-center gap-1"><Users className="w-3 h-3" /> {course.enrollment_count ?? 0}</span>
           {course.duration_hours && <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> {course.duration_hours}h</span>}
           <span className="px-2 py-0.5 rounded-full"
             style={{ background: 'var(--gl-fill-md)', color: 'var(--txt-3)' }}>{course.level}</span>
@@ -133,7 +133,7 @@ export default function TeacherDashboard() {
 
   const published = courses.filter(c => c.status === 'published');
   const drafts    = courses.filter(c => c.status === 'draft');
-  const totalStudents = courses.reduce((s, c) => s + c.enrollment_count, 0);
+  const totalStudents = courses.reduce((s, c) => s + (c.enrollment_count ?? 0), 0);
 
   return (
     <div className="space-y-8">
@@ -160,7 +160,7 @@ export default function TeacherDashboard() {
         <StatCard icon={Pencil}     label="Drafts"            value={drafts.length}    gradient="var(--grad-secondary)"  />
         <StatCard icon={Users}      label="Total Students"    value={totalStudents}    gradient="var(--grad-violet)"     />
         <StatCard icon={TrendingUp} label="Avg Rating"
-          value={courses.length ? (courses.reduce((s, c) => s + c.rating, 0) / courses.length).toFixed(1) : '—'}
+          value={courses.length ? (courses.reduce((s, c) => s + (c.rating ?? 0), 0) / courses.length).toFixed(1) : '—'}
           gradient="var(--grad-accent)" />
       </div>
 

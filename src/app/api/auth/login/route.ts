@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
     if (!passwordMatch)
       return NextResponse.json({ success: false, message: "Incorrect password" });
 
-    await query("UPDATE users SET last_login = datetime('now') WHERE id = ?", [user.id]);
+    await query("UPDATE users SET last_login = NOW() WHERE id = ?", [user.id]);
 
     let levelData: any = null;
     try {

@@ -145,7 +145,7 @@ export async function PUT(
          duration_hours = COALESCE(?, duration_hours),
          tags           = COALESCE(?, tags),
          status         = COALESCE(?, status),
-         updated_at     = datetime('now')
+         updated_at     = NOW()
        WHERE id = ?`,
       [
         title ?? null, description ?? null, level ?? null,

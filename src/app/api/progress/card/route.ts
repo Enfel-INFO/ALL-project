@@ -70,7 +70,7 @@ export async function POST(req: NextRequest) {
     if (existingCP.length === 0) {
       await query(
         `INSERT INTO course_progress (student_id, course_id, lessons_completed, lessons_total, percent, updated_at)
-         VALUES (?, ?, 0, 0, 0, datetime('now'))`,
+         VALUES (?, ?, 0, 0, 0, NOW())`,
         [String(student_id), String(course_id)]
       );
     }
@@ -104,7 +104,7 @@ export async function POST(req: NextRequest) {
             listening_score = COALESCE(?, listening_score),
             completed_card_ids = ?,
             last_card_index    = ?,
-            updated_at = datetime('now')
+            updated_at = NOW()
           WHERE student_id = ? AND lesson_id = ?`,
           [score ?? null, JSON.stringify(completedCardIds), newLastCardIndex,
            String(student_id), String(lesson_id)]
@@ -116,7 +116,7 @@ export async function POST(req: NextRequest) {
             speaking_score = COALESCE(?, speaking_score),
             completed_card_ids = ?,
             last_card_index    = ?,
-            updated_at = datetime('now')
+            updated_at = NOW()
           WHERE student_id = ? AND lesson_id = ?`,
           [score ?? null, JSON.stringify(completedCardIds), newLastCardIndex,
            String(student_id), String(lesson_id)]
@@ -129,7 +129,7 @@ export async function POST(req: NextRequest) {
            listening_done, speaking_done, completed,
            listening_score, speaking_score,
            completed_card_ids, last_card_index, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())`,
         [
           String(student_id), String(lesson_id), String(course_id),
           isListening ? 1 : 0, isSpeaking ? 1 : 0, 0,
@@ -151,7 +151,7 @@ export async function POST(req: NextRequest) {
 
     if (lessonFullyDone && !lp?.completed) {
       await query(
-        `UPDATE lesson_progress SET completed = 1, completed_at = COALESCE(completed_at, datetime('now'))
+        `UPDATE lesson_progress SET completed = 1, completed_at = COALESCE(completed_at, NOW())
          WHERE student_id = ? AND lesson_id = ?`,
         [String(student_id), String(lesson_id)]
       );
@@ -216,7 +216,7 @@ export async function POST(req: NextRequest) {
           lessons_total     = ?,
           percent           = ?,
           last_lesson_id    = ?,
-          updated_at        = datetime('now')
+          updated_at        = NOW()
         WHERE student_id = ? AND course_id = ?`,
         [completedLessons, totalLessons, percent, String(lesson_id),
          String(student_id), String(course_id)]
@@ -225,7 +225,7 @@ export async function POST(req: NextRequest) {
       await query(
         `INSERT INTO course_progress
           (student_id, course_id, lessons_completed, lessons_total, percent, last_lesson_id, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, datetime('now'))`,
+         VALUES (?, ?, ?, ?, ?, ?, NOW())`,
         [String(student_id), String(course_id), completedLessons, totalLessons, percent, String(lesson_id)]
       );
     }

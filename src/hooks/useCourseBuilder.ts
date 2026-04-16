@@ -2,6 +2,7 @@
 "use client";
 import { useState, useEffect, useCallback } from 'react';
 import { Course, CourseModule, CourseLesson, CourseFormData, ModuleFormData, LessonFormData } from '@/types/course';
+import { ListeningCard, ListeningCardFormData } from '@/types/listeningCards';
 
 // ── Teacher: manage their own courses ────────────────────────────────────────
 
@@ -35,8 +36,7 @@ export function useTeacherCourses(teacherId: string) {
 
   const updateCourse = async (id: string, changes: Partial<CourseFormData>) => {
     await fetch(`/api/courses/${id}`, {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(changes),
+method: 'PUT', headers: { 'Content-Type': 'application/json' },      body: JSON.stringify(changes),
     });
     await fetch_();
   };
@@ -125,6 +125,10 @@ export function useLessonBuilder(courseId: string, moduleId: string) {
   useEffect(() => { fetch_(); }, [fetch_]);
 
   const addLesson = async (form: LessonFormData): Promise<string | null> => {
+    if (!courseId || !moduleId) {
+      console.error("Add lesson failed: courseId or moduleId is missing");
+      return null;
+    }
     const res  = await fetch(`/api/courses/${courseId}/modules/${moduleId}/lessons`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...form, position: lessons.length,
@@ -136,6 +140,47 @@ export function useLessonBuilder(courseId: string, moduleId: string) {
   };
 
   return { lessons, loading, refetch: fetch_, addLesson };
+}
+
+// ── Listening cards ──────────────────────────────────────────────────────────
+
+export function useListeningCards(lessonId: string | null) {
+  const [cards, setCards] = useState<ListeningCard[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  const fetch_ = useCallback(async () => {
+    if (!lessonId) return;
+    setLoading(true);
+    try {
+      const res  = await fetch(`/api/listening-cards?lesson_id=${lessonId}`);
+      const data = await res.json();
+      if (data.cards) setCards(data.cards);
+    } catch (err) {
+      console.error("Fetch listening cards failed", err);
+    } finally { setLoading(false); }
+  }, [lessonId]);
+
+  useEffect(() => { fetch_(); }, [fetch_]);
+
+  const createCard = async (form: ListeningCardFormData): Promise<string | null> => {
+    try {
+      const res  = await fetch('/api/listening-cards', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(form),
+      });
+      const data = await res.json();
+      if (data.card?.id) {
+        await fetch_();
+        return data.card.id;
+      }
+      return null;
+    } catch (err) {
+      console.error("Create listening card failed", err);
+      return null;
+    }
+  };
+
+  return { cards, loading, refetch: fetch_, createCard };
 }
 
 // ── Student: enrolled courses with progress ───────────────────────────────────
@@ -165,10 +210,8 @@ export function useStudentCourses(studentId: string) {
     });
     const data = await res.json();
 
-    // Refresh courses list
     await refreshCourses();
 
-    // ✅ Return courseId so caller can redirect
     if (data.success) return courseId;
     return null;
   };

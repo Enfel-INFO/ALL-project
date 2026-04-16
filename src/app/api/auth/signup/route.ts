@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
       skillLevel: skillLevel || "beginner",
     });
   } catch (err: any) {
-    if (err.code === "SQLITE_CONSTRAINT_UNIQUE" || err.message?.includes("UNIQUE"))
+    if (err.code === "ER_DUP_ENTRY" || err.code === "SQLITE_CONSTRAINT_UNIQUE" || err.message?.includes("UNIQUE") || err.message?.includes("Duplicate entry"))
       return NextResponse.json({ success: false, message: "Email already exists" });
     console.error("Signup error:", err);
     return NextResponse.json({ success: false, message: "Internal server error" }, { status: 500 });

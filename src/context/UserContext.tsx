@@ -1,88 +1,96 @@
 "use client";
-// src/context/UserContext.tsx
+
 import { createContext, useContext, useState, useEffect, ReactNode } from "react";
-import { DashboardUser, UserRole } from "../types/dashboard";
 
-type UserContextType = {
+export enum UserRole {
+  TEACHER = "TEACHER",
+  STUDENT = "STUDENT",
+}
+
+export interface DashboardUser {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  avatar?: string;
+  streak?: number;
+  points?: number;
+  level?: number;
+}
+
+interface UserContextType {
   user: DashboardUser | null;
-  setUser: (user: DashboardUser | null) => void;
   loading: boolean;
-};
+  setUser: (user: DashboardUser | null) => void;
+}
 
-const UserContext = createContext<UserContextType | undefined>(undefined);
+const UserContext = createContext<UserContextType>({
+  user: null,
+  loading: true,
+  setUser: () => {},
+});
 
-function parseUser(raw: string): DashboardUser | null {
-  try {
-    const data = JSON.parse(raw);
-
-    // Debug — remove this after fixing
-    console.log("[parseUser] raw data:", data);
-
-    const userId = data.userId ?? data.id ?? "";
-    const parsed: DashboardUser = {
-      id:     String(userId),
-      name:   data.fullName ?? data.name ?? "User",
-      email:  data.email ?? "",
-      // Case-insensitive role check — handles "TEACHER", "teacher", "Teacher"
-      role:   String(data.role).toLowerCase() === "teacher"
-                ? UserRole.TEACHER
-                : UserRole.STUDENT,
-      // Handle null profilePicture explicitly
-      avatar: data.profilePicture
-                ? data.profilePicture
-                : `https://picsum.photos/seed/${userId}/200`,
-      streak: data.streak ?? 0,
-      points: data.points ?? 0,
-      level:  data.level  ?? 1,
-    };
-
-    console.log("[parseUser] result:", parsed);
-    return parsed;
-  } catch (e) {
-    console.error("[parseUser] failed:", e);
-    return null;
-  }
+function parseUser(data: any): DashboardUser | null {
+  if (!data) return null;
+  const userId = data.id || data.userId || data._id;
+  if (!userId) return null;
+  return {
+    id: String(userId),
+    name: data.name || data.username || data.fullName || "User",
+    email: data.email || "",
+    role: String(data.role).toLowerCase() === "teacher" ? UserRole.TEACHER : UserRole.STUDENT,
+    avatar: data.avatar || data.profileImage || undefined,
+    streak: data.streak ?? 0,
+    points: data.points ?? 0,
+    level: data.level ?? 1,
+  };
 }
 
 export function UserProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<DashboardUser | null>(null);
+  const [user, setUserState] = useState<DashboardUser | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     try {
-      const raw = localStorage.getItem("user");
-      console.log("[UserContext] localStorage raw:", raw);
+      const raw = sessionStorage.getItem("user");
       if (raw) {
-        const parsed = parseUser(raw);
-        console.log("[UserContext] parsed user:", parsed);
-        if (parsed) setUser(parsed);
+        const data = JSON.parse(raw);
+        const parsed = parseUser(data);
+        if (parsed) {
+          setUserState(parsed);
+        }
       }
-    } catch (e) {
-      console.error("[UserContext] useEffect error:", e);
-    } finally {
-      setLoading(false);
+    } catch (err) {
+      console.error("Error reading session:", err);
     }
+    setLoading(false);
   }, []);
 
-  const handleSetUser = (newUser: DashboardUser | null) => {
-    setUser(newUser);
+  const setUser = (newUser: DashboardUser | null) => {
+    setUserState(newUser);
     if (newUser) {
-      const existing = JSON.parse(localStorage.getItem("user") || "{}");
-      localStorage.setItem("user", JSON.stringify({ ...existing, ...newUser }));
+      sessionStorage.setItem("user", JSON.stringify({
+        id: newUser.id,
+        name: newUser.name,
+        email: newUser.email,
+        role: newUser.role,
+        avatar: newUser.avatar,
+        streak: newUser.streak,
+        points: newUser.points,
+        level: newUser.level,
+      }));
     } else {
-      localStorage.removeItem("user");
+      sessionStorage.removeItem("user");
     }
   };
 
   return (
-    <UserContext.Provider value={{ user, setUser: handleSetUser, loading }}>
+    <UserContext.Provider value={{ user, loading, setUser }}>
       {children}
     </UserContext.Provider>
   );
 }
 
 export function useUser() {
-  const context = useContext(UserContext);
-  if (!context) throw new Error("useUser must be used inside UserProvider");
-  return context;
+  return useContext(UserContext);
 }

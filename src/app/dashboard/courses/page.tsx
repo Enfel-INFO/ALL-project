@@ -252,14 +252,14 @@ function CourseCard({ course, onEnroll, enrollingId }: {
               <Clock style={{ width: 10, height: 10 }} />{course.duration_hours}h
             </span>
           )}
-          {course.enrollment_count > 0 && (
+          {(course.enrollment_count ?? 0) > 0 && (
             <span style={{ display: "flex", alignItems: "center", gap: 3, fontSize: 11, color: "var(--txt-3)" }}>
-              <Users style={{ width: 10, height: 10 }} />{course.enrollment_count.toLocaleString()}
+              <Users style={{ width: 10, height: 10 }} />{(course.enrollment_count ?? 0).toLocaleString()}
             </span>
           )}
-          {course.rating > 0 && (
+          {(course.rating ?? 0) > 0 && (
             <span style={{ display: "flex", alignItems: "center", gap: 3, fontSize: 11, color: "#fbbf24" }}>
-              <Star style={{ width: 10, height: 10, fill: "#fbbf24" }} />{course.rating.toFixed(1)}
+              <Star style={{ width: 10, height: 10, fill: "#fbbf24" }} />{(course.rating ?? 0).toFixed(1)}
             </span>
           )}
           <div style={{ marginLeft: "auto", display: "flex", gap: 5 }}>

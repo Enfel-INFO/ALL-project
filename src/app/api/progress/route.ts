@@ -32,8 +32,8 @@ export async function POST(req: NextRequest) {
           completed       = CASE WHEN ? = 1 THEN 1 ELSE completed END,
           listening_score = COALESCE(?, listening_score),
           speaking_score  = COALESCE(?, speaking_score),
-          completed_at    = CASE WHEN ? = 1 AND completed_at IS NULL THEN datetime('now') ELSE completed_at END,
-          updated_at      = datetime('now')
+          completed_at    = CASE WHEN ? = 1 AND completed_at IS NULL THEN NOW() ELSE completed_at END,
+          updated_at      = NOW()
         WHERE student_id = ? AND lesson_id = ?`,
         [
           listening_done ? 1 : 0, speaking_done ? 1 : 0, completed ? 1 : 0,
@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
           (student_id, lesson_id, course_id,
            listening_done, speaking_done, completed,
            listening_score, speaking_score, completed_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())`,
         [
           String(student_id), String(lesson_id), String(course_id),
           listening_done ? 1 : 0, speaking_done ? 1 : 0, completed ? 1 : 0,
@@ -114,7 +114,7 @@ export async function POST(req: NextRequest) {
           lessons_total     = ?,
           percent           = ?,
           last_lesson_id    = ?,
-          updated_at        = datetime('now')
+          updated_at        = NOW()
         WHERE student_id = ? AND course_id = ?`,
         [done, total, percent, String(lesson_id), String(student_id), String(course_id)]
       );
@@ -122,7 +122,7 @@ export async function POST(req: NextRequest) {
       await query(
         `INSERT INTO course_progress
           (student_id, course_id, lessons_completed, lessons_total, percent, last_lesson_id, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, datetime('now'))`,
+         VALUES (?, ?, ?, ?, ?, ?, NOW())`,
         [String(student_id), String(course_id), done, total, percent, String(lesson_id)]
       );
     }

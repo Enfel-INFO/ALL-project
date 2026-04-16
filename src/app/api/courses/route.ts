@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
   const params: unknown[] = [];
 
   if (teacherId) { sql += ' AND c.teacher_id = ?';  params.push(teacherId); }
-  if (status)    { sql += ' AND c.status = ?';       params.push(status);   }
+  if (status && status !== 'all') { sql += ' AND c.status = ?'; params.push(status); }
 
   sql += ' ORDER BY c.created_at DESC';
 
