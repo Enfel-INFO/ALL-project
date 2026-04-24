@@ -13,6 +13,8 @@ export interface DashboardUser {
   streak: number;
   points: number;
   level: number;
+  
+
 }
 
 export enum LessonType {
@@ -82,9 +84,11 @@ export interface Lesson {
 
   // Exercise / Quiz
   questions?: QuizQuestion[];
+  
 
   vocabulary: VocabularyTerm[];
   completed?: boolean;
+   assessmentDone?: boolean;
 }
 
 export interface Module {

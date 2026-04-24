@@ -125,19 +125,39 @@ export function useLessonBuilder(courseId: string, moduleId: string) {
   useEffect(() => { fetch_(); }, [fetch_]);
 
   const addLesson = async (form: LessonFormData): Promise<string | null> => {
-    if (!courseId || !moduleId) {
-      console.error("Add lesson failed: courseId or moduleId is missing");
-      return null;
-    }
-    const res  = await fetch(`/api/courses/${courseId}/modules/${moduleId}/lessons`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...form, position: lessons.length,
-        duration_minutes: parseInt(form.duration_minutes) || null }),
-    });
-    const data = await res.json();
-    if (data.success) { await fetch_(); return data.id; }
+  if (!courseId || !moduleId) {
+    console.error("Add lesson failed: courseId or moduleId is missing", { courseId, moduleId });
     return null;
-  };
+  }
+  
+  console.log("📤 Adding lesson with data:", { ...form, position: lessons.length });
+  
+  try {
+    const res = await fetch(`/api/courses/${courseId}/modules/${moduleId}/lessons`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ 
+        ...form, 
+        position: lessons.length,
+        duration_minutes: parseInt(form.duration_minutes) || null 
+      }),
+    });
+    
+    console.log("📥 Response status:", res.status);
+    
+    const data = await res.json();
+    console.log("📥 Response data:", data);
+    
+    if (data.success) { 
+      await fetch_(); 
+      return data.id; 
+    }
+    return null;
+  } catch (err) {
+    console.error("❌ Add lesson network error:", err);
+    return null;
+  }
+};
 
   return { lessons, loading, refetch: fetch_, addLesson };
 }

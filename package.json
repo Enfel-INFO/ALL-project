@@ -9,20 +9,26 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@types/nodemailer": "^7.0.11",
     "bcrypt": "^6.0.0",
     "bcryptjs": "^3.0.3",
     "framer-motion": "^12.34.3",
+    "jsonwebtoken": "^9.0.3",
     "lucide-react": "^0.575.0",
-    "msedge-tts": "^2.0.4",
-    "mysql2": "^3.18.2",
-    "next": "^16.2.3",
+    "msedge-tts": "^2.0.5",
+    "mysql2": "^3.20.0",
+    "next": "16.1.6",
+    "nodemailer": "^8.0.4",
     "react": "19.2.3",
-    "react-dom": "19.2.3"
+    "react-dom": "19.2.3",
+    "resend": "^6.9.4",
+    "sonner": "^2.0.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
     "@types/bcrypt": "^6.0.0",
     "@types/bcryptjs": "^2.4.6",
+    "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",

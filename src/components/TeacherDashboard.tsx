@@ -11,8 +11,8 @@ import {
   Globe, Archive, Pencil, Trash2, Eye, ChevronRight,
   Headphones, Mic, TrendingUp,
 } from 'lucide-react';
-import { useUser } from '@/context/UserContext';
-import { useTeacherCourses } from '@/hooks/useCourseBuilder';
+import { useTeacherCourses } from "@/hooks/useCourseBuilder";
+import { useUser } from "@/context/UserContext";
 import type { Course, CourseStatus } from '@/types/course';
 
 const STATUS_STYLE: Record<CourseStatus, { label: string; color: string; bg: string; icon: any }> = {
@@ -129,6 +129,7 @@ function CourseRow({ course, onPublish, onArchive, onDelete }: {
 
 export default function TeacherDashboard() {
   const { user } = useUser();
+  
   const { courses, loading, publishCourse, archiveCourse, deleteCourse } = useTeacherCourses(user?.id ?? '');
 
   const published = courses.filter(c => c.status === 'published');

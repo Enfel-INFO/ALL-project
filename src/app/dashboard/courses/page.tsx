@@ -4,7 +4,6 @@
 // 1. "Start Learning" navigates to info page (no enrollment)
 // 2. Progress bar shows real data from DB
 // 3. "Continue" routes directly to lesson page (never info page)
-
 import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
@@ -99,8 +98,8 @@ function ProgressBar({ percent, listeningPct, total, completed }: {
 }
 
 // ── Course Card ───────────────────────────────────────────────────────────────
-function CourseCard({ course, onEnroll, enrollingId }: {
-  course: any; onEnroll: (id: string) => void; enrollingId: string | null;
+function CourseCard({ course, onEnroll, enrollingId, user }: {
+  course: any; onEnroll: (id: string) => void; enrollingId: string | null; user: any;
 }) {
   const router = useRouter();
   const lv = LEVEL_COLORS[course.level] ?? LEVEL_COLORS.Beginner;
@@ -120,15 +119,17 @@ function CourseCard({ course, onEnroll, enrollingId }: {
   };
 
   // Enrolled → continue where they left off (always go to lesson, never info page)
-  const handleContinue = () => {
-    const lessonId = course.last_lesson_id || course.first_lesson_id;
-    if (lessonId) {
-      router.push(`/dashboard/course/${course.id}/lesson/${lessonId}`);
-    } else {
-      router.push(`/dashboard/course/${course.id}/info`);
-    }
-  };
+ const handleContinue = () => {
+  const lastId  = course.last_lesson_id  ? String(course.last_lesson_id)  : null;
+  const firstId = course.first_lesson_id ? String(course.first_lesson_id) : null;
+  const targetId = lastId ?? firstId;
 
+  if (targetId) {
+    router.push(`/dashboard/course/${course.id}/lesson/${targetId}`);
+  } else {
+    router.push(`/dashboard/course/${course.id}`);
+  }
+};
   return (
     <motion.div
       initial={{ opacity: 0, y: 14 }}
@@ -547,8 +548,7 @@ export default function CoursesPage() {
           <AnimatePresence mode="popLayout">
             {filtered.map((course, i) => (
               <motion.div key={course.id} layout initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ delay: i * 0.04 }}>
-                <CourseCard course={course} onEnroll={handleEnroll} enrollingId={enrollingId} />
-              </motion.div>
+<CourseCard course={course} onEnroll={handleEnroll} enrollingId={enrollingId} user={user} />              </motion.div>
             ))}
           </AnimatePresence>
         </motion.div>

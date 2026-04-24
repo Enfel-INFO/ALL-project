@@ -1,0 +1,12 @@
+
+/* src/app/teacher-profile/_group.css */
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&display=swap');
+
+* {
+  font-family: 'Outfit', sans-serif;
+  box-sizing: border-box;
+}
+
+input::placeholder {
+  color: rgba(128, 128, 128, 0.4);
+}

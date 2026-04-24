@@ -3,7 +3,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { writeFile, mkdir, rename, readFile } from 'fs/promises';
 import path from 'path';
-import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
+// @ts-ignore
+import { MsEdgeTTs, OUTPUT_FORMAT } from 'msedge-tts';
 
 export async function POST(req: NextRequest) {
   try {

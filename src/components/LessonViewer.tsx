@@ -396,10 +396,22 @@ export default function LessonViewer() {
     if (!courseId || !user?.id) return;
     setLoading(true);
     fetch(`/api/courses/${courseId}?student_id=${user.id}`)
-      .then(r => r.json())
-      .then(data => {
-        if (!data.success) { router.replace("/dashboard/courses"); return; }
-        setCourse(data.course);
+  .then(async r => {
+    const text = await r.text();
+    console.log("[LessonViewer] raw response:", text);
+    console.log("[LessonViewer] status:", r.status);
+    console.log("[LessonViewer] courseId:", courseId, "userId:", user.id);
+    return JSON.parse(text);
+  })
+  .then(data => {
+if (!data.success) { 
+  console.error("[LessonViewer] API failed:", data);
+  router.replace("/dashboard/courses"); 
+  return; 
+}
+console.log("[LessonViewer] course data:", data.course);
+console.log("[LessonViewer] looking for lessonId:", lessonId);
+console.log("[LessonViewer] flat lessons:", (data.course?.modules ?? []).flatMap((m: any) => m.lessons ?? []).map((l: any) => l.id));        setCourse(data.course);
         setCoursePercent(data.course?.progress ?? 0);
 
         const flat = (data.course.modules ?? []).flatMap((m: any) =>
@@ -423,7 +435,10 @@ export default function LessonViewer() {
         });
         setProgressMap(map);
       })
-      .catch(() => router.replace("/dashboard/courses"))
+    .catch((err) => {
+  console.error("[LessonViewer] fetch error:", err);
+  router.replace("/dashboard/courses");
+})
       .finally(() => setLoading(false));
   }, [courseId, lessonId, user?.id, router]);
 

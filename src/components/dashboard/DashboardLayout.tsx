@@ -28,6 +28,7 @@ import {
   Trophy,
   Star,
   ChevronDown,
+    UserCircle, // 👈 زيديها هنا
   Plus,
   Flame,
   Award,
@@ -36,6 +37,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { GlassScene } from "../glass/GlassScene";
+import { ChevronRight } from "lucide-react";
 import { MagneticCursor } from "../effects/MagneticCursor";
 import { ScrollProgress } from "../effects/ScrollProgress";
 import AIChatbot from "./AIChatbot";
@@ -62,7 +64,12 @@ export default function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+ 
+  const [sidebarOpen, setSidebarOpen] = useState(
+  typeof window !== "undefined" ? window.innerWidth >= 1024 : true
+);
+  const [isDesktop, setIsDesktop] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const pathname = usePathname();
   const router = useRouter();
@@ -94,16 +101,24 @@ export default function DashboardLayout({
   }, [user]);
 
   // Only redirect to login if we finished loading AND never had a user
-  useEffect(() => {
-    if (!loading && !user && !hasHadUserRef.current) {
-      router.push("/login");
-    }
-  }, [loading, user, router]);
+ useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    setIsDesktop(mq.matches);
+    const handler = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    mq.addEventListener("change", handler);
+    return () => mq.removeEventListener("change", handler);
+  }, []);
+  
 
   // Build nav items based on role
   const navItems: NavItem[] =
     user?.role === UserRole.TEACHER
       ? [
+        {
+  icon: UserCircle,
+  label: "My Profile",
+  path: "/teacher-profile",
+},
           {
             icon: LayoutDashboard,
             label: "Dashboard",
@@ -169,6 +184,8 @@ export default function DashboardLayout({
           },
         ]
       : [
+        { icon: UserCircle, label: "My Profile", path: "/profile" },
+
           { icon: LayoutDashboard, label: "Dashboard", path: "/dashboard" },
           { icon: BookOpen, label: "My Courses", path: "/dashboard/courses" },
           { icon: FileText, label: "Assessments", path: "/dashboard/quiz" },
@@ -229,6 +246,15 @@ export default function DashboardLayout({
       <GlassScene />
       <MagneticCursor />
       <ScrollProgress />
+      {sidebarOpen && isMobile && (
+  <motion.div
+    initial={{ opacity: 0 }}
+    animate={{ opacity: 1 }}
+    exit={{ opacity: 0 }}
+    className="fixed inset-0 z-30 bg-black/50 backdrop-blur-sm"
+    onClick={() => setSidebarOpen(false)}
+  />
+)}
 
       {/* ============================================ */}
       {/* LOADING OVERLAY — only shows BEFORE first    */}
@@ -313,7 +339,18 @@ export default function DashboardLayout({
 
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <ThemeToggle />
-            <NotificationBell />
+           <div style={{ position: "relative" }}>
+  <NotificationBell />
+  <span style={{
+    position: "absolute",
+    top: 6,
+    right: 6,
+    width: 8,
+    height: 8,
+    borderRadius: "50%",
+    background: "#ec4899"
+  }} />
+</div>
             <div
               className="hidden sm:flex items-center gap-3"
               style={{
@@ -452,7 +489,9 @@ export default function DashboardLayout({
               overflowX: "hidden",
               padding: "0 12px",
             }}
+            
           >
+            
             <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
               {navItems.map((item) => {
                 const Icon = item.icon;
@@ -490,6 +529,8 @@ export default function DashboardLayout({
                       >
                         <Icon
                           style={{ width: 20, height: 20, flexShrink: 0 }}
+                        
+
                         />
                         <span
                           style={{ fontSize: 14, fontWeight: 600, flex: 1 }}
@@ -582,6 +623,16 @@ export default function DashboardLayout({
                       }}
                     >
                       <Icon style={{ width: 20, height: 20, flexShrink: 0 }} />
+                        {active && sidebarOpen && (
+  <ChevronRight
+    style={{
+      width: 16,
+      height: 16,
+      marginLeft: "auto",
+      opacity: 0.8,
+    }}
+  />
+)}
                       <span
                         style={{
                           fontSize: 14,

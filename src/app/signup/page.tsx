@@ -2,23 +2,30 @@
 // src/app/signup/page.tsx
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Mail, Lock, User, ArrowRight, KeyRound, GraduationCap, BookOpen } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Mail, Lock, User, ArrowRight, KeyRound, GraduationCap, BookOpen, Loader2, Eye, EyeOff } from "lucide-react";
 import { GlassScene } from "@/components/glass/GlassScene";
 import { useUser } from "@/context/UserContext";
 import { UserRole } from "@/types/dashboard";
 
 export default function SignUpPage() {
   const [formData, setFormData] = useState({
-    fullName: "", email: "", password: "", confirmPassword: "", teacherCode: "",
+    fullName: "", 
+    email: "", 
+    password: "", 
+    confirmPassword: "", 
+    teacherCode: "",
   });
   const [isTeacher, setIsTeacher] = useState(false);
+  const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  
   const router = useRouter();
   const { setUser } = useUser();
 
+  // ✅ 1. الدالة handleChange معرفة برا
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
@@ -46,16 +53,37 @@ export default function SignUpPage() {
 
       if (data.success) {
         localStorage.setItem("user", JSON.stringify({
-          userId: data.userId, email: data.email, fullName: data.fullName,
-          role: data.role, skillLevel: data.skillLevel, streak: 0, points: 0, level: 1,
+          userId:         data.userId,
+          email:          data.email,
+          fullName:       data.fullName,
+          role:           data.role,
+          skillLevel:     data.skillLevel,
+          streak:         0,
+          points:         0,
+          level:          1,
+          assessmentDone: false,
         }));
         setUser({
-          id: String(data.userId), name: data.fullName, email: data.email,
-          role: data.role === "teacher" ? UserRole.TEACHER : UserRole.STUDENT,
-          avatar: `https://picsum.photos/seed/${data.userId}/200`,
-          streak: 0, points: 0, level: 1,
+          id:             String(data.userId),
+          name:           data.fullName,
+          email:          data.email,
+          // ✅ 2. المقارنة بـ toLowerCase() باش نحبسو المشكل ديال TEACHER/teacher
+          role:           String(data.role).toLowerCase() === "teacher"
+                            ? UserRole.TEACHER
+                            : UserRole.STUDENT,
+          avatar:         `https://picsum.photos/seed/${data.userId}/200`,
+          streak:         0,
+          points:         0,
+          level:          1,
+          assessmentDone: false,
         });
-        router.push("/dashboard");
+
+        if (String(data.role).toLowerCase() === "teacher") {
+          router.push("/dashboard");
+        } else {
+          router.push("/assessment");
+        }
+
       } else {
         setError(data.message || "Sign up failed");
       }
@@ -66,6 +94,7 @@ export default function SignUpPage() {
     }
   };
 
+  // ✅ 3. mainFields معرفة برا قبل الـ return
   const mainFields = [
     { id: "fullName",        label: "Full Name",        type: "text",     placeholder: "John Doe",              icon: User },
     { id: "email",           label: "Email Address",    type: "email",    placeholder: "you@example.com",       icon: Mail },
@@ -77,11 +106,14 @@ export default function SignUpPage() {
     <>
       <GlassScene />
       <div className="relative z-10 min-h-screen flex items-center justify-center px-4 py-12">
-        <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }} className="w-full max-w-md">
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+          className="w-full max-w-md"
+        >
           <div className="text-center mb-6">
-            <Link href="/" className="text-sm"
-              style={{ color: "var(--txt-3)", fontFamily: "'JetBrains Mono', monospace" }}>
+            <Link href="/" className="text-sm" style={{ color: "var(--txt-3)", fontFamily: "'JetBrains Mono', monospace" }}>
               ← Back to home
             </Link>
           </div>
@@ -92,16 +124,14 @@ export default function SignUpPage() {
                 <span className="text-grad-primary">Engi</span>
                 <span style={{ color: "var(--txt)" }}>Dev</span>
               </div>
-              <h1 className="text-2xl font-black mt-4 mb-1"
-                style={{ color: "var(--txt)", fontFamily: "'Outfit', sans-serif", letterSpacing: "-0.02em" }}>
+              <h1 className="text-2xl font-black mt-4 mb-1" style={{ color: "var(--txt)", fontFamily: "'Outfit', sans-serif", letterSpacing: "-0.02em" }}>
                 Create account
               </h1>
               <p className="text-sm" style={{ color: "var(--txt-2)" }}>Start your English learning journey</p>
             </div>
 
             {/* Role Toggle */}
-            <div className="flex p-1 rounded-2xl mb-6"
-              style={{ background: "var(--gl-fill)", border: "1px solid var(--gl-stroke)" }}>
+            <div className="flex p-1 rounded-2xl mb-6" style={{ background: "var(--gl-fill)", border: "1px solid var(--gl-stroke)" }}>
               {[
                 { label: "Student", value: false, icon: BookOpen },
                 { label: "Teacher", value: true,  icon: GraduationCap },
@@ -128,6 +158,7 @@ export default function SignUpPage() {
                 </motion.div>
               )}
 
+              {/* ✅ 4. تصحيح الـ JSX (إزالة الـ < الزايدة) */}
               {mainFields.map(({ id, label, type, placeholder, icon: Icon }) => (
                 <div key={id} className="space-y-1">
                   <label htmlFor={id} className="text-xs font-semibold"
@@ -166,8 +197,7 @@ export default function SignUpPage() {
               </AnimatePresence>
 
               <div className="flex items-start gap-2 pt-1">
-                <input type="checkbox" id="terms" className="mt-1 rounded"
-                  style={{ accentColor: "#4f46e5" }} required />
+                <input type="checkbox" id="terms" className="mt-1 rounded" style={{ accentColor: "#4f46e5" }} required />
                 <label htmlFor="terms" className="text-xs" style={{ color: "var(--txt-2)" }}>
                   I agree to the <Link href="/terms" style={{ color: "#818cf8" }}>Terms of Service</Link>{" "}
                   and <Link href="/privacy" style={{ color: "#818cf8" }}>Privacy Policy</Link>

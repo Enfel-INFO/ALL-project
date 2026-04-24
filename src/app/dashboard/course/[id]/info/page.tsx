@@ -311,7 +311,7 @@ export default function CourseInfoPage() {
       if (enrollData.success || enrollData.already) {
         setJustEnrolled(true);
         // Update the local course state so the UI reflects enrollment immediately
-        setCourse((prev) => (prev ? { ...prev, is_enrolled: true } : prev));
+setCourse((prev: any) => (prev ? { ...prev, is_enrolled: true } : prev));
       } else {
         setStartError("Could not enroll. Please try again.");
       }

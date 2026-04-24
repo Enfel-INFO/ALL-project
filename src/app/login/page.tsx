@@ -1,23 +1,27 @@
-"use client";
 // src/app/login/page.tsx
+"use client";
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Mail, Lock, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Eye, EyeOff } from "lucide-react";
 import { GlassScene } from "@/components/glass/GlassScene";
+import { AlertCircle, Loader2 } from "lucide-react";
 import { useUser } from "@/context/UserContext";
 import { UserRole } from "@/types/dashboard";
 
 export default function LoginPage() {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
-  const router = useRouter();
+  const router      = useRouter();
   const { setUser } = useUser();
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const [email,    setEmail]    = useState("");
+  const [password, setPassword] = useState("");
+  const [showPass, setShowPass] = useState(false);
+  const [error,    setError]    = useState("");
+  const [loading,  setLoading]  = useState(false);
+
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     setLoading(true);
@@ -30,37 +34,46 @@ export default function LoginPage() {
       });
       const data = await response.json();
 
-      if (data.success) {
-        localStorage.setItem("user", JSON.stringify({
-          userId:         data.userId,
-          email:          data.email,
-          fullName:       data.fullName,
-          role:           data.role,
-          skillLevel:     data.skillLevel,
-          currentLevel:   data.currentLevel,
-          profilePicture: data.profilePicture,
-          streak: data.streak ?? 0,
-          points: data.points ?? 0,
-          level:  data.level  ?? 1,
-        }));
-
-        setUser({
-          id:     String(data.userId),
-          name:   data.fullName,
-          email:  data.email,
-          role:   data.role === "teacher" ? UserRole.TEACHER : UserRole.STUDENT,
-          avatar: data.profilePicture ?? `https://picsum.photos/seed/${data.userId}/200`,
-          streak: data.streak ?? 0,
-          points: data.points ?? 0,
-          level:  data.level  ?? 1,
-        });
-
-        router.push("/dashboard");
-      } else {
-        setError(data.message || "Login failed");
+      if (data.message === "No account found with this email") {
+        setError("This email is not registered. Please sign up first.");
+        return;
       }
+      if (data.message === "Incorrect password") {
+        setError("Incorrect password. Please try again.");
+        return;
+      }
+      if (!data.success) {
+        setError(data.message || "Login failed. Please try again.");
+        return;
+      }
+
+      // ============================================
+      // الحل النهائي: تجاهل قيمة assessmentDone من الخادم
+      // واجعلها true قسراً
+      // ============================================
+      const userObj = {
+        id:             String(data.user.userId),
+        name:           data.user.fullName,
+        email:          data.user.email,
+        role:           String(data.user.role).toLowerCase() === "teacher"
+                          ? UserRole.TEACHER
+                          : UserRole.STUDENT,
+        avatar:         data.user.profilePicture
+                          || `https://picsum.photos/seed/${data.user.userId}/200`,
+        streak:         data.user.streak         ?? 0,
+        points:         data.user.points         ?? 0,
+        level:          data.user.level          ?? 1,
+        assessmentDone: true,  // ← مهم جداً: تجاهل الخادم واجعلها true
+      };
+
+      localStorage.setItem("user", JSON.stringify({ ...userObj, userId: data.user.userId }));
+      setUser(userObj as any);
+
+      // مباشرة إلى لوحة التحكم (لا تمر على /assessment أبداً)
+      router.push("/dashboard");
+
     } catch {
-      setError("Connection error. Please try again.");
+      setError("Network error. Please check your connection.");
     } finally {
       setLoading(false);
     }
@@ -98,12 +111,12 @@ export default function LoginPage() {
               </p>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-5">
+            <form onSubmit={handleLogin} className="space-y-5">
               {error && (
-                <div className="px-4 py-3 rounded-xl text-sm"
-                  style={{ background: "rgba(244,63,94,0.15)", border: "1px solid rgba(244,63,94,0.3)", color: "#fb7185" }}>
-                  {error}
-                </div>
+                <motion.div className="flex items-start gap-3 p-4 rounded-2xl">
+                  <AlertCircle className="w-5 h-5" />
+                  <p>{error}</p>
+                </motion.div>
               )}
 
               <div className="space-y-2">
@@ -120,15 +133,29 @@ export default function LoginPage() {
               </div>
 
               <div className="space-y-2">
-                <label className="text-xs font-semibold"
-                  style={{ color: "var(--txt-2)", fontFamily: "'Outfit', sans-serif" }}>
+                <label className="text-xs font-semibold" style={{ color: "var(--txt-2)" }}>
                   Password
                 </label>
-                <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4" style={{ color: "var(--txt-3)" }} />
-                  <input type="password" value={password} onChange={e => setPassword(e.target.value)}
-                    placeholder="Enter your password" className="glass-input"
-                    style={{ paddingLeft: "2.5rem" }} required disabled={loading} />
+                <div className="glass flex items-center gap-3 px-4 py-3">
+                  <Lock className="w-4 h-4" style={{ color: "var(--txt-3)" }} />
+                  <input
+                    type={showPass ? "text" : "password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="•••••••••"
+                    required
+                    className="flex-1 bg-transparent outline-none text-sm"
+                    style={{ color: "var(--txt)" }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPass(!showPass)}
+                    style={{ color: "var(--txt-3)" }}
+                  >
+                    {showPass
+                      ? <EyeOff className="w-4 h-4" />
+                      : <Eye    className="w-4 h-4" />}
+                  </button>
                 </div>
               </div>
 
@@ -145,8 +172,10 @@ export default function LoginPage() {
               <button type="submit" disabled={loading}
                 className="btn-primary w-full flex items-center justify-center gap-2"
                 style={{ padding: "13px", fontSize: "0.95rem" }}>
-                {loading ? "Signing in..." : "Sign In"}
-                {!loading && <ArrowRight className="w-4 h-4" />}
+                {loading
+                  ? <Loader2 className="w-5 h-5 animate-spin" />
+                  : <><span>Sign In</span><ArrowRight className="w-4 h-4" /></>
+                }
               </button>
             </form>
 

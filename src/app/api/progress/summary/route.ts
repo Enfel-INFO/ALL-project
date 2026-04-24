@@ -47,18 +47,20 @@ export async function GET(req: NextRequest) {
 
     const scoreRows: any[] = await query(
       `SELECT AVG(listening_score) AS avg_listen, AVG(speaking_score) AS avg_speak
-       FROM lesson_progress
-       WHERE student_id = ? AND completed = 1`,
+       FROM lesson_progress lp
+       JOIN enrollments e ON e.id = lp.enrollment_id
+       WHERE e.student_id = ? AND lp.is_passed = 1`,
       [studentId]
     );
     const avgListen = Math.round(Number(scoreRows[0]?.avg_listen) || 0);
     const avgSpeak  = Math.round(Number(scoreRows[0]?.avg_speak) || 0);
 
     const recentRows: any[] = await query(
-      `SELECT DATE(updated_at) AS day, COUNT(*) AS cnt
-       FROM lesson_progress
-       WHERE student_id = ? AND updated_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)
-       GROUP BY DATE(updated_at)
+      `SELECT DATE(lp.updated_at) AS day, COUNT(*) AS cnt
+       FROM lesson_progress lp
+       JOIN enrollments e ON e.id = lp.enrollment_id
+       WHERE e.student_id = ? AND lp.updated_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)
+       GROUP BY DATE(lp.updated_at)
        ORDER BY day ASC`,
       [studentId]
     );
